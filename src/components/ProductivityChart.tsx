@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { LineChart as ChartIcon, TrendingUp, Sparkles } from "lucide-react";
+import { useTwin } from "../context/TwinContext";
 
 type TimeRange = "7" | "30";
 type ActiveSeries = "both" | "productivity" | "future";
@@ -11,34 +12,42 @@ interface ChartDataPoint {
   note: string;
 }
 
-const DATA_7_DAYS: ChartDataPoint[] = [
-  { label: "Mon", productivity: 45, futureScore: 68, note: "Week kickoff • 3 tasks completed" },
+const BASE_7_DAYS: ChartDataPoint[] = [
+  { label: "Mon", productivity: 45, futureScore: 68, note: "Week kickoff • baseline habits" },
   { label: "Tue", productivity: 72, futureScore: 70, note: "TypeScript study + 30m workout" },
   { label: "Wed", productivity: 60, futureScore: 72, note: "Recovery & review session" },
-  { label: "Thu", productivity: 85, futureScore: 76, note: "Peak sprint • 4 tasks + zero impulse spend" },
+  { label: "Thu", productivity: 85, futureScore: 76, note: "Peak sprint • zero impulse spend" },
   { label: "Fri", productivity: 75, futureScore: 78, note: "System design sprint completed" },
-  { label: "Sat", productivity: 92, futureScore: 82, note: "Optimal focus & high habit streak" },
-  { label: "Sun", productivity: 86, futureScore: 84, note: "Weekly goals planning & reflection" },
+  { label: "Sat", productivity: 92, futureScore: 82, note: "Optimal focus & habit streak" },
 ];
 
-const DATA_30_DAYS: ChartDataPoint[] = [
+const BASE_30_DAYS: ChartDataPoint[] = [
   { label: "Day 1", productivity: 48, futureScore: 62, note: "Baseline habit start" },
   { label: "Day 6", productivity: 58, futureScore: 66, note: "Consistent coding drills" },
   { label: "Day 12", productivity: 66, futureScore: 71, note: "Spaced repetition milestone" },
   { label: "Day 18", productivity: 75, futureScore: 75, note: "Fitness + Study synergy peak" },
   { label: "Day 24", productivity: 84, futureScore: 80, note: "Runway cushion expansion" },
-  { label: "Day 30", productivity: 91, futureScore: 85, note: "Target trajectory achieved" },
 ];
 
 export default function ProductivityChart() {
+  const { data, metrics } = useTwin();
   const [range, setRange] = useState<TimeRange>("7");
   const [activeSeries, setActiveSeries] = useState<ActiveSeries>("both");
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
 
-  const dataset = range === "7" ? DATA_7_DAYS : DATA_30_DAYS;
+  const liveTodayPoint: ChartDataPoint = {
+    label: range === "7" ? "Today" : "Day 30",
+    productivity: metrics.todayProductivity,
+    futureScore: metrics.futureScore,
+    note: `${metrics.completedTasks}/${data.tasks.length} tasks • ${metrics.checkedHabits}/${data.habits.length} habits • ${data.energy}% energy`,
+  };
+
+  const dataset =
+    range === "7"
+      ? [...BASE_7_DAYS, liveTodayPoint]
+      : [...BASE_30_DAYS, liveTodayPoint];
   const numPoints = dataset.length;
 
-  // Chart dimensions in viewBox space
   const svgWidth = 660;
   const svgHeight = 160;
   const paddingX = 20;
@@ -46,14 +55,12 @@ export default function ProductivityChart() {
   const usableW = svgWidth - paddingX * 2;
   const usableH = svgHeight - paddingY * 2;
 
-  // Coordinate helper: maps index and 0-100 score to SVG (x, y)
   const getCoordinates = (index: number, score: number) => {
     const x = paddingX + (index / (numPoints - 1)) * usableW;
     const y = paddingY + (1 - score / 100) * usableH;
     return { x, y };
   };
 
-  // Generate smooth cubic bezier SVG path
   const makeSmoothPath = (values: number[]) => {
     if (values.length === 0) return "";
     const pts = values.map((v, i) => getCoordinates(i, v));
@@ -80,10 +87,12 @@ export default function ProductivityChart() {
   const prodArea = `${prodLine} L ${lastX},${baseY} L ${firstX},${baseY} Z`;
   const futureArea = `${futureLine} L ${lastX},${baseY} L ${firstX},${baseY} Z`;
 
-  // Calculated stats
   const avgProd = Math.round(prodValues.reduce((a, b) => a + b, 0) / numPoints);
   const peakProd = Math.max(...prodValues);
   const latestFuture = futureValues[futureValues.length - 1];
+  const deltaFuture = latestFuture - futureValues[0];
+  const rankLabel =
+    latestFuture >= 80 ? "Tier Alpha" : latestFuture >= 65 ? "Tier Beta" : "Building";
 
   const activeHover = hoveredIdx !== null ? dataset[hoveredIdx] : null;
 
@@ -92,15 +101,14 @@ export default function ProductivityChart() {
       <div className="panel-head">
         <div className="chart-heading">
           <h2>
-            <ChartIcon size={20} /> Productivity & Future Score
+            <ChartIcon size={20} /> Productivity &amp; Future Score
           </h2>
           <span className="live-trend-pill">
-            <TrendingUp size={12} /> +14% Trajectory
+            <TrendingUp size={12} /> {deltaFuture >= 0 ? `+${deltaFuture}%` : `${deltaFuture}%`} Trajectory
           </span>
         </div>
 
         <div className="chart-controls-right">
-          {/* Series Toggle Filters */}
           <div className="series-toggles">
             <button
               className={`series-pill prod ${activeSeries === "both" || activeSeries === "productivity" ? "active" : ""}`}
@@ -122,7 +130,6 @@ export default function ProductivityChart() {
             </button>
           </div>
 
-          {/* Timeframe Selector */}
           <select
             value={range}
             onChange={(e) => {
@@ -137,7 +144,6 @@ export default function ProductivityChart() {
         </div>
       </div>
 
-      {/* Live Calculated Stats Header */}
       <div className="chart-metrics-row">
         <div className="chart-metric-item">
           <span>Avg Productivity</span>
@@ -153,11 +159,10 @@ export default function ProductivityChart() {
         </div>
         <div className="chart-metric-item">
           <span>Consistency Rank</span>
-          <strong style={{ color: "#38bdf8" }}>Tier Alpha</strong>
+          <strong style={{ color: "#38bdf8" }}>{rankLabel}</strong>
         </div>
       </div>
 
-      {/* Main Interactive Chart */}
       <div className="chart">
         <div className="chart-y">
           <span>100</span>
@@ -192,7 +197,6 @@ export default function ProductivityChart() {
               </linearGradient>
             </defs>
 
-            {/* Vertical hover guide */}
             {hoveredIdx !== null && (
               <line
                 x1={getCoordinates(hoveredIdx, 0).x}
@@ -205,7 +209,6 @@ export default function ProductivityChart() {
               />
             )}
 
-            {/* Productivity Series Area & Line */}
             {(activeSeries === "both" || activeSeries === "productivity") && (
               <>
                 <path d={prodArea} fill="url(#prodAreaGrad)" />
@@ -236,7 +239,6 @@ export default function ProductivityChart() {
               </>
             )}
 
-            {/* Future Score Series Area & Line */}
             {(activeSeries === "both" || activeSeries === "future") && (
               <>
                 <path d={futureArea} fill="url(#futureAreaGrad)" />
@@ -269,7 +271,6 @@ export default function ProductivityChart() {
             )}
           </svg>
 
-          {/* X Axis Labels */}
           <div className="chart-x">
             {dataset.map((d, i) => (
               <span
@@ -283,7 +284,6 @@ export default function ProductivityChart() {
             ))}
           </div>
 
-          {/* Interactive Floating Hover Tooltip */}
           {activeHover && hoveredIdx !== null && (
             <div
               className="chart-hover-tooltip"

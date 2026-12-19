@@ -1,52 +1,47 @@
 import { Link, useLocation } from "react-router-dom";
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 
 import {
   Activity,
   BarChart3,
   BookOpen,
+  Bot,
   Brain,
   Check,
+  CheckCircle,
   CheckSquare,
   Clock,
+  Copy,
   DollarSign,
   Dumbbell,
+  ExternalLink,
   Flame,
   Goal,
   HeartPulse,
+  Key,
   Plus,
   RotateCcw,
+  Send,
   Sparkles,
+  Terminal,
   Trash2,
+  UserRound,
+  Volume2,
+  VolumeX,
   Wallet,
   Zap,
 } from "lucide-react";
 
 import type { User } from "../App";
 import DashboardShell from "../components/DashboardShell";
+import VoiceInput from "../components/VoiceInput";
+import FormattedMessage from "../components/FormattedMessage";
+import { useTwin } from "../context/TwinContext";
+import { chatWithAI, getGeminiApiKey, setGeminiApiKey, ChatMessage } from "../lib/api";
 
 type Props = {
   user: User;
   onLogout: () => void;
-};
-
-type GoalItem = {
-  id: number;
-  title: string;
-  progress: number;
-};
-
-type TaskItem = {
-  id: number;
-  title: string;
-  completed: boolean;
-};
-
-type HabitItem = {
-  id: number;
-  title: string;
-  streak: number;
-  checked: boolean;
 };
 
 const data: Record<
@@ -140,56 +135,14 @@ export default function FeaturePage({ user, onLogout }: Props) {
 ===================================================== */
 
 function GoalsPage() {
-  const [goals, setGoals] = useState<GoalItem[]>([
-    {
-      id: 1,
-      title: "Learn TypeScript",
-      progress: 70,
-    },
-    {
-      id: 2,
-      title: "Build FutureSync",
-      progress: 45,
-    },
-    {
-      id: 3,
-      title: "Improve React Skills",
-      progress: 80,
-    },
-  ]);
-
+  const { data: twin, addGoal: addTwinGoal, deleteGoal, increaseGoalProgress } = useTwin();
+  const goals = twin.goals;
   const [newGoal, setNewGoal] = useState("");
 
   const addGoal = () => {
     if (!newGoal.trim()) return;
-
-    setGoals([
-      ...goals,
-      {
-        id: Date.now(),
-        title: newGoal,
-        progress: 0,
-      },
-    ]);
-
+    addTwinGoal(newGoal);
     setNewGoal("");
-  };
-
-  const deleteGoal = (id: number) => {
-    setGoals(goals.filter((goal) => goal.id !== id));
-  };
-
-  const increaseProgress = (id: number) => {
-    setGoals(
-      goals.map((goal) =>
-        goal.id === id
-          ? {
-              ...goal,
-              progress: Math.min(goal.progress + 10, 100),
-            }
-          : goal
-      )
-    );
   };
 
   return (
@@ -241,7 +194,7 @@ function GoalsPage() {
 
                   <button
                     className="small-action"
-                    onClick={() => increaseProgress(goal.id)}
+                    onClick={() => increaseGoalProgress(goal.id)}
                   >
                     +10%
                   </button>
@@ -289,41 +242,14 @@ function GoalsPage() {
 ===================================================== */
 
 function TasksPage() {
-  const [tasks, setTasks] = useState<TaskItem[]>([
-    { id: 1, title: "Practice TypeScript", completed: false },
-    { id: 2, title: "Work on FutureSync UI", completed: true },
-    { id: 3, title: "Review React concepts", completed: false },
-  ]);
-
+  const { data: twin, addTask: addTwinTask, toggleTask, deleteTask } = useTwin();
+  const tasks = twin.tasks;
   const [newTask, setNewTask] = useState("");
 
   const addTask = () => {
     if (!newTask.trim()) return;
-
-    setTasks([
-      ...tasks,
-      {
-        id: Date.now(),
-        title: newTask,
-        completed: false,
-      },
-    ]);
-
+    addTwinTask(newTask);
     setNewTask("");
-  };
-
-  const toggleTask = (id: number) => {
-    setTasks(
-      tasks.map((task) =>
-        task.id === id
-          ? { ...task, completed: !task.completed }
-          : task
-      )
-    );
-  };
-
-  const deleteTask = (id: number) => {
-    setTasks(tasks.filter((task) => task.id !== id));
   };
 
   return (
@@ -391,79 +317,20 @@ function TasksPage() {
    STUDY & SKILLS MATRIX
 ===================================================== */
 
-type SkillTopic = {
-  id: number;
-  title: string;
-  category: string;
-  progress: number;
-  reviewDue: string;
-};
-
 function StudyPage() {
-  const [topics, setTopics] = useState<SkillTopic[]>([
-    {
-      id: 1,
-      title: "TypeScript Generics & Utility Types",
-      category: "Frontend",
-      progress: 75,
-      reviewDue: "Today",
-    },
-    {
-      id: 2,
-      title: "React 19 & Server Components",
-      category: "Frontend",
-      progress: 60,
-      reviewDue: "In 2 days",
-    },
-    {
-      id: 3,
-      title: "System Design: Caching & WebSockets",
-      category: "Architecture",
-      progress: 40,
-      reviewDue: "Today",
-    },
-    {
-      id: 4,
-      title: "DSA: Graph Traversal & DFS/BFS",
-      category: "Algorithms",
-      progress: 50,
-      reviewDue: "Tomorrow",
-    },
-  ]);
+  const { data: twin, metrics, addTopic: addTwinTopic, deleteTopic, practiceTopic } = useTwin();
+  const topics = twin.studyTopics;
 
   const [newTitle, setNewTitle] = useState("");
   const [category, setCategory] = useState("Frontend");
 
   const addTopic = () => {
     if (!newTitle.trim()) return;
-    setTopics([
-      ...topics,
-      {
-        id: Date.now(),
-        title: newTitle,
-        category,
-        progress: 0,
-        reviewDue: "Today",
-      },
-    ]);
+    addTwinTopic(newTitle, category);
     setNewTitle("");
   };
 
-  const deleteTopic = (id: number) => {
-    setTopics(topics.filter((t) => t.id !== id));
-  };
-
-  const increaseTopicProgress = (id: number) => {
-    setTopics(
-      topics.map((t) =>
-        t.id === id ? { ...t, progress: Math.min(100, t.progress + 15) } : t
-      )
-    );
-  };
-
-  const avgProgress = Math.round(
-    topics.reduce((acc, t) => acc + t.progress, 0) / (topics.length || 1)
-  );
+  const avgProgress = metrics.avgStudyMastery;
 
   return (
     <>
@@ -538,7 +405,7 @@ function StudyPage() {
                   <span>{topic.progress}% Mastery</span>
                   <button
                     className="small-action"
-                    onClick={() => increaseTopicProgress(topic.id)}
+                    onClick={() => practiceTopic(topic.id)}
                   >
                     +15% Practice Session
                   </button>
@@ -580,33 +447,17 @@ function StudyPage() {
    FITNESS & BIO-ENERGY ENGINE
 ===================================================== */
 
-type WorkoutEntry = {
-  id: number;
-  activity: string;
-  duration: number;
-  intensity: "Light" | "Moderate" | "High";
-  time: string;
-};
-
 function FitnessPage() {
-  const [energy, setEnergy] = useState(85);
-  const [sleep, setSleep] = useState(7.5);
-  const [workouts, setWorkouts] = useState<WorkoutEntry[]>([
-    {
-      id: 1,
-      activity: "Calisthenics & Core Sprint",
-      duration: 30,
-      intensity: "Moderate",
-      time: "Today 08:00 AM",
-    },
-    {
-      id: 2,
-      activity: "5km Tempo Run",
-      duration: 26,
-      intensity: "High",
-      time: "Yesterday 06:30 PM",
-    },
-  ]);
+  const {
+    data: twin,
+    setEnergy,
+    setSleep,
+    addWorkout: addTwinWorkout,
+    deleteWorkout,
+  } = useTwin();
+  const energy = twin.energy;
+  const sleep = twin.sleep;
+  const workouts = twin.workouts;
 
   const [newActivity, setNewActivity] = useState("");
   const [duration, setDuration] = useState(30);
@@ -614,18 +465,8 @@ function FitnessPage() {
 
   const addWorkout = () => {
     if (!newActivity.trim()) return;
-    setWorkouts([
-      {
-        id: Date.now(),
-        activity: newActivity,
-        duration: Number(duration),
-        intensity,
-        time: "Just now",
-      },
-      ...workouts,
-    ]);
+    addTwinWorkout(newActivity, Number(duration), intensity);
     setNewActivity("");
-    setEnergy((prev) => Math.min(100, prev + 10));
   };
 
   return (
@@ -694,9 +535,7 @@ function FitnessPage() {
 
                 <button
                   className="icon-btn"
-                  onClick={() =>
-                    setWorkouts(workouts.filter((item) => item.id !== w.id))
-                  }
+                  onClick={() => deleteWorkout(w.id)}
                 >
                   <Trash2 size={16} />
                 </button>
@@ -754,43 +593,29 @@ function FitnessPage() {
    SMART FINANCES & RUNWAY RADAR
 ===================================================== */
 
-type ExpenseRecord = {
-  id: number;
-  title: string;
-  amount: number;
-  category: string;
-};
-
 function FinancesPage() {
-  const [savings, setSavings] = useState(14500);
-  const [monthlyBurn, setMonthlyBurn] = useState(2100);
-  const [expenses, setExpenses] = useState<ExpenseRecord[]>([
-    { id: 1, title: "Cloud APIs & Server Hosting", amount: 35, category: "Tech & Work" },
-    { id: 2, title: "High-Protein Nutrition", amount: 85, category: "Health" },
-    { id: 3, title: "Online Course Subscription", amount: 29, category: "Education" },
-  ]);
+  const {
+    data: twin,
+    metrics,
+    addExpense: addTwinExpense,
+    deleteExpense,
+  } = useTwin();
+  const savings = twin.savings;
+  const monthlyBurn = twin.monthlyBurn;
+  const expenses = twin.expenses;
 
   const [newExpTitle, setNewExpTitle] = useState("");
   const [newExpAmount, setNewExpAmount] = useState("");
   const [impulseCheck, setImpulseCheck] = useState(150);
 
-  const runwayMonths = (savings / (monthlyBurn || 1)).toFixed(1);
+  const runwayMonths = metrics.runwayMonths;
   const hourlyWage = 30; // $30/hour baseline
   const workHoursToEarn = (impulseCheck / hourlyWage).toFixed(1);
   const goalDelayDays = Math.round(impulseCheck / 25);
 
   const addExpense = () => {
     if (!newExpTitle.trim() || !newExpAmount) return;
-    setExpenses([
-      {
-        id: Date.now(),
-        title: newExpTitle,
-        amount: Number(newExpAmount),
-        category: "General",
-      },
-      ...expenses,
-    ]);
-    setSavings((prev) => Math.max(0, prev - Number(newExpAmount)));
+    addTwinExpense(newExpTitle, Number(newExpAmount), "General");
     setNewExpTitle("");
     setNewExpAmount("");
   };
@@ -844,9 +669,7 @@ function FinancesPage() {
                   <span style={{ fontWeight: 700, color: "#ff6b8b" }}>-${exp.amount}</span>
                   <button
                     className="icon-btn"
-                    onClick={() =>
-                      setExpenses(expenses.filter((e) => e.id !== exp.id))
-                    }
+                    onClick={() => deleteExpense(exp.id)}
                   >
                     <Trash2 size={16} />
                   </button>
@@ -903,41 +726,14 @@ function FinancesPage() {
 ===================================================== */
 
 function HabitsPage() {
-  const [habits, setHabits] = useState<HabitItem[]>([
-    {
-      id: 1,
-      title: "Code for 1 hour",
-      streak: 7,
-      checked: false,
-    },
-    {
-      id: 2,
-      title: "Read documentation",
-      streak: 4,
-      checked: false,
-    },
-    {
-      id: 3,
-      title: "Exercise",
-      streak: 10,
-      checked: true,
-    },
-  ]);
+  const { data: twin, addHabit: addTwinHabit, toggleHabit, deleteHabit } = useTwin();
+  const habits = twin.habits;
+  const [newHabit, setNewHabit] = useState("");
 
-  const toggleHabit = (id: number) => {
-    setHabits(
-      habits.map((habit) =>
-        habit.id === id
-          ? {
-              ...habit,
-              checked: !habit.checked,
-              streak: habit.checked
-                ? Math.max(0, habit.streak - 1)
-                : habit.streak + 1,
-            }
-          : habit
-      )
-    );
+  const addHabit = () => {
+    if (!newHabit.trim()) return;
+    addTwinHabit(newHabit);
+    setNewHabit("");
   };
 
   return (
@@ -950,6 +746,20 @@ function HabitsPage() {
 
       <section className="panel large-feature">
         <h2>Daily Habits</h2>
+
+        <div className="feature-input-row">
+          <input
+            type="text"
+            placeholder="Add a new daily habit..."
+            value={newHabit}
+            onChange={(e) => setNewHabit(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && addHabit()}
+          />
+          <button className="gradient-btn" onClick={addHabit}>
+            <Plus size={17} />
+            Add Habit
+          </button>
+        </div>
 
         <div className="habit-list">
           {habits.map((habit) => (
@@ -970,9 +780,18 @@ function HabitsPage() {
                 </span>
               </div>
 
-              <span>
-                {habit.checked ? "Done" : "Check in"}
-              </span>
+              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                <span>
+                  {habit.checked ? "Done" : "Check in"}
+                </span>
+                <button
+                  className="icon-btn"
+                  onClick={() => deleteHabit(habit.id)}
+                  title="Delete habit"
+                >
+                  <Trash2 size={16} />
+                </button>
+              </div>
             </div>
           ))}
         </div>
@@ -986,12 +805,13 @@ function HabitsPage() {
 ===================================================== */
 
 function AnalyticsPage() {
+  const { metrics } = useTwin();
   const [period, setPeriod] = useState("week");
 
   const values =
     period === "week"
-      ? [45, 65, 40, 80, 60, 90, 75]
-      : [55, 70, 62, 88, 76, 92, 85];
+      ? [45, 65, 40, 80, 60, 90, metrics.todayProductivity]
+      : [55, 70, 62, 88, 76, 92, metrics.todayProductivity];
 
   const average = Math.round(
     values.reduce((a, b) => a + b, 0) / values.length
@@ -1013,14 +833,14 @@ function AnalyticsPage() {
   />
 
   <StatCard
-    title="Best Day"
-    value={`${Math.max(...values)}%`}
+    title="Today Live Output"
+    value={`${metrics.todayProductivity}%`}
     to="/analytics"
   />
 
   <StatCard
     title="Consistency"
-    value="82%"
+    value={`${metrics.habitConsistencyPct}%`}
     to="/analytics"
   />
 </div>
@@ -1060,8 +880,11 @@ function AnalyticsPage() {
 ===================================================== */
 
 function SimulatorPage() {
-  const [hours, setHours] = useState(2);
-  const [consistency, setConsistency] = useState(70);
+  const { data: twin, metrics, resetTwinData } = useTwin();
+  const [hours, setHours] = useState(() =>
+    Math.min(8, Math.max(1, Math.round(twin.studyMinutesToday / 60)))
+  );
+  const [consistency, setConsistency] = useState(() => metrics.habitConsistencyPct);
 
   const score = Math.min(
     100,
@@ -1073,11 +896,20 @@ function SimulatorPage() {
       <FeatureHeader
         icon={<Activity />}
         title="Future Simulator"
-        desc="Change your habits and see how your future score responds."
+        desc="Change your habits and see how your future score responds (seeded from your live Digital Twin)."
       />
 
       <section className="panel simulator-panel">
-        <h2>What If?</h2>
+        <div className="panel-head">
+          <h2>What If?</h2>
+          <button
+            className="small-action"
+            onClick={resetTwinData}
+            title="Reset Digital Twin back to default demo values"
+          >
+            Reset Twin Defaults
+          </button>
+        </div>
 
         <div className="simulator-control">
           <label>
@@ -1127,182 +959,415 @@ function SimulatorPage() {
 }
 
 /* =====================================================
-   AI
+   AI COMPANION & ORACLE (POWERED BY GEMINI)
 ===================================================== */
 
+interface ExtendedChatMessage {
+  id: string;
+  role: "user" | "ai";
+  content: string;
+  timestamp: string;
+}
+
 function AIPage() {
-  const [message, setMessage] = useState("");
-  const [response, setResponse] = useState(
-    "Hello! I'm your FutureSync AI Companion. Tell me what you want to improve today."
-  );
+  const { apiContext } = useTwin();
+  const [messages, setMessages] = useState<ExtendedChatMessage[]>([
+    {
+      id: "init-1",
+      role: "ai",
+      content:
+        "Hello! I am your FutureSync AI Companion, powered by Gemini. I can answer ANY question — from deep architecture and coding drills to personalized study roadmaps, workout programs, budget audits, or general curiosity.\n\nAsk me anything or pick a quick prompt below!",
+      timestamp: "Just now",
+    },
+  ]);
+  const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
+  const [apiKey, setApiKey] = useState(() => getGeminiApiKey());
+  const [tempKey, setTempKey] = useState("");
+  const [showKeyModal, setShowKeyModal] = useState(false);
+  const [savedSuccess, setSavedSuccess] = useState(false);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [speakingId, setSpeakingId] = useState<string | null>(null);
+  const chatBottomRef = useRef<HTMLDivElement>(null);
 
-  const generateResponse = () => {
-    if (!message.trim()) {
-      setResponse("Tell me something first. For example: \"How can I improve my productivity?\"");
-      return;
-    }
+  useEffect(() => {
+    chatBottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages, loading]);
 
+  const handleSend = async (overrideText?: string) => {
+    const text = (overrideText ?? input).trim();
+    if (!text || loading) return;
+
+    const timeNow = new Date().toLocaleTimeString([], {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+
+    const userMessage: ExtendedChatMessage = {
+      id: `u-${Date.now()}`,
+      role: "user",
+      content: text,
+      timestamp: timeNow,
+    };
+
+    const updatedHistory = [...messages, userMessage];
+    setMessages(updatedHistory);
+    setInput("");
     setLoading(true);
 
-    setTimeout(() => {
-      const text = message.toLowerCase();
+    try {
+      // Map to ChatMessage format for API
+      const apiHistory: ChatMessage[] = updatedHistory.map((m) => ({
+        role: m.role,
+        content: m.content,
+      }));
 
-      let answer = "";
-
-      if (
-        text.includes("study") ||
-        text.includes("learn") ||
-        text.includes("coding") ||
-        text.includes("typescript") ||
-        text.includes("react")
-      ) {
-        answer =
-          "📚 I recommend a focused 60-minute session. Spend 40 minutes learning, 15 minutes practicing, and 5 minutes reviewing what you learned. Consistency is more important than studying for many hours.";
-      } else if (
-        text.includes("task") ||
-        text.includes("productivity") ||
-        text.includes("productive")
-      ) {
-        answer =
-          "⚡ Start with your most important task. Work on it for 25–45 minutes without distractions, then take a short break. Completing one important task is better than starting five tasks and finishing none.";
-      } else if (
-        text.includes("goal") ||
-        text.includes("future")
-      ) {
-        answer =
-          "🎯 Break your big goal into smaller weekly milestones. Your Future Score improves when you consistently complete small actions instead of relying on occasional bursts of motivation.";
-      } else if (
-        text.includes("habit") ||
-        text.includes("routine")
-      ) {
-        answer =
-          "🔥 Choose one habit and make it easy enough to repeat every day. For example, instead of 'study more', set a goal of 'study for 30 minutes every evening'. Repetition creates momentum.";
-      } else if (
-        text.includes("exercise") ||
-        text.includes("fitness") ||
-        text.includes("workout")
-      ) {
-        answer =
-          "💪 Try to make exercise part of your daily routine. Even 20–30 minutes of consistent activity can build a strong habit. Track your sessions in FutureSync so you can see your progress.";
-      } else {
-        answer =
-          "🤖 Based on your message, I'd suggest turning your idea into one small action today. Start with something you can finish within 30–60 minutes, then track the result in FutureSync.";
-      }
-
-      setResponse(answer);
+      const reply = await chatWithAI(text, apiHistory, apiContext);
+      setMessages([
+        ...updatedHistory,
+        {
+          id: `ai-${Date.now()}`,
+          role: "ai",
+          content: reply,
+          timestamp: new Date().toLocaleTimeString([], {
+            hour: "2-digit",
+            minute: "2-digit",
+          }),
+        },
+      ]);
+    } catch {
+      setMessages([
+        ...updatedHistory,
+        {
+          id: `ai-err-${Date.now()}`,
+          role: "ai",
+          content:
+            "⚠️ Request failed. If you configured an API key, please verify it is active in Google AI Studio.",
+          timestamp: new Date().toLocaleTimeString([], {
+            hour: "2-digit",
+            minute: "2-digit",
+          }),
+        },
+      ]);
+    } finally {
       setLoading(false);
-    }, 900);
-  };
-
-  const handleKeyDown = (
-    e: React.KeyboardEvent<HTMLInputElement>
-  ) => {
-    if (e.key === "Enter") {
-      generateResponse();
     }
   };
+
+  const handleCopyMessage = (id: string, text: string) => {
+    navigator.clipboard.writeText(text);
+    setCopiedId(id);
+    setTimeout(() => setCopiedId(null), 2000);
+  };
+
+  const handleSpeak = (id: string, text: string) => {
+    if (!("speechSynthesis" in window)) return;
+    if (speakingId === id) {
+      window.speechSynthesis.cancel();
+      setSpeakingId(null);
+      return;
+    }
+    window.speechSynthesis.cancel();
+    const clean = text
+      .replace(/```[\s\S]*?```/g, "Code snippet omitted.")
+      .replace(/[*_#`◆]/g, "");
+    const utterance = new SpeechSynthesisUtterance(clean);
+    utterance.onend = () => setSpeakingId(null);
+    utterance.onerror = () => setSpeakingId(null);
+    setSpeakingId(id);
+    window.speechSynthesis.speak(utterance);
+  };
+
+  const handleClearChat = () => {
+    if (speakingId) {
+      window.speechSynthesis?.cancel();
+      setSpeakingId(null);
+    }
+    setMessages([
+      {
+        id: "cleared-1",
+        role: "ai",
+        content: "Chat history cleared. What would you like to explore next?",
+        timestamp: new Date().toLocaleTimeString([], {
+          hour: "2-digit",
+          minute: "2-digit",
+        }),
+      },
+    ]);
+  };
+
+  const handleSaveKey = () => {
+    setGeminiApiKey(tempKey);
+    setApiKey(tempKey);
+    setSavedSuccess(true);
+    setTimeout(() => {
+      setSavedSuccess(false);
+      setShowKeyModal(false);
+    }, 1000);
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Enter") {
+      handleSend();
+    }
+  };
+
+  const quickPrompts = [
+    "How can I master TypeScript in 30 days?",
+    "Explain React 19 Server Components with an example",
+    "Design a 4-day workout plan for lean muscle & energy",
+    "How do I build a 6-month financial emergency runway?",
+    "What is quantum computing explained simply?",
+  ];
 
   return (
     <>
       <FeatureHeader
         icon={<Brain />}
-        title="AI Companion"
-        desc="Your intelligent productivity assistant."
+        title="AI Companion & Oracle"
+        desc="Powered by Gemini — Ask any question across coding, productivity, science, or life planning."
       />
 
-      <section className="panel ai-feature-panel">
-
-        <div className="ai-icon">
-          <Sparkles size={32} />
+      {/* API Key Status Bar */}
+      <div className="ai-status-banner">
+        <div className="ai-status-left">
+          <span className={`status-dot ${apiKey ? "connected" : "demo"}`} />
+          <span>
+            {apiKey ? (
+              <strong>Gemini Live AI Active • Unlimited Intelligence</strong>
+            ) : (
+              <span>Demo Mode • Add Free Gemini Key for Live Intelligence</span>
+            )}
+          </span>
         </div>
 
-        <h2>FutureSync AI</h2>
+        <button
+          className="api-key-btn"
+          onClick={() => {
+            setTempKey(apiKey);
+            setShowKeyModal(!showKeyModal);
+          }}
+        >
+          <Key size={14} />
+          {apiKey ? "Edit Gemini Key" : "⚡ Connect Free API Key"}
+        </button>
+      </div>
 
-        <p className="ai-subtitle">
-          Ask me about your goals, tasks, habits, study plan or productivity.
-        </p>
-
-        {/* AI RESPONSE */}
-        <div className="ai-chat-box">
-          <div className="ai-avatar">
-            <Brain size={16} />
+      {/* API Key Modal / Drawer */}
+      {showKeyModal && (
+        <div className="api-key-drawer">
+          <div className="drawer-header">
+            <h4>Google Gemini API Key Setup</h4>
+            <a
+              href="https://aistudio.google.com/apikey"
+              target="_blank"
+              rel="noreferrer"
+              className="key-link"
+            >
+              Get Free Key from Google AI Studio <ExternalLink size={12} />
+            </a>
           </div>
-
-          <div className="ai-response">
-            {loading ? (
-              <div className="ai-thinking">
-                <span />
-                <span />
-                <span />
-                Thinking...
-              </div>
-            ) : (
-              response
+          <p className="drawer-desc">
+            Your key is saved 100% locally in your browser. With a free Gemini key, you can ask literally ANY question and receive instantaneous real-time AI responses.
+          </p>
+          <div className="key-input-row">
+            <input
+              type="password"
+              placeholder="Paste your Google AI Studio key (AIzaSy...)"
+              value={tempKey}
+              onChange={(e) => setTempKey(e.target.value)}
+            />
+            <button className="gradient-btn" onClick={handleSaveKey}>
+              {savedSuccess ? "Saved! ✓" : "Save Key"}
+            </button>
+            {apiKey && (
+              <button
+                className="icon-btn"
+                title="Remove API Key"
+                onClick={() => {
+                  setGeminiApiKey("");
+                  setApiKey("");
+                  setTempKey("");
+                }}
+              >
+                <Trash2 size={16} />
+              </button>
             )}
           </div>
         </div>
+      )}
 
-        {/* USER INPUT */}
-        <div className="ai-input-area">
+      {/* Futuristic Cyber Deck Chat Thread */}
+      <section className="panel ai-feature-panel cyber-deck">
+        <div className="cyber-deck-header">
+          <div className="deck-title-group">
+            <div className="terminal-dots">
+              <span className="dot red" />
+              <span className="dot yellow" />
+              <span className="dot green" />
+            </div>
+            <div className="deck-badge">
+              <Terminal size={13} />
+              <span>FUTURESYNC NEURAL INTERFACE // V3.5</span>
+            </div>
+          </div>
+          <div className="deck-controls">
+            <span className="model-chip">⚡ GEMINI-3.5-FLASH</span>
+            <button
+              className="deck-tool-btn"
+              onClick={handleClearChat}
+              title="Clear conversation"
+            >
+              <RotateCcw size={12} />
+              <span>Clear</span>
+            </button>
+          </div>
+        </div>
 
+        <div className="chat-thread-container">
+          {messages.map((msg) => (
+            <div key={msg.id} className={`chat-message-row ${msg.role}`}>
+              <div className="message-avatar">
+                {msg.role === "ai" ? (
+                  <div className="ai-avatar-glow">
+                    <Bot size={18} />
+                    <span className="ai-online-ping" />
+                  </div>
+                ) : (
+                  <div className="user-avatar-glow">
+                    <UserRound size={17} />
+                  </div>
+                )}
+              </div>
+
+              <div className="message-bubble">
+                <div className="message-header-bar">
+                  <span className="message-sender">
+                    {msg.role === "ai" ? "FutureSync AI Oracle" : "You"}
+                  </span>
+                  <span className="message-time">{msg.timestamp}</span>
+                </div>
+
+                <div className="message-body">
+                  {msg.role === "ai" ? (
+                    <FormattedMessage content={msg.content} />
+                  ) : (
+                    <span>{msg.content}</span>
+                  )}
+                </div>
+
+                {msg.role === "ai" && (
+                  <div className="message-actions-toolbar">
+                    <button
+                      className="msg-action-btn"
+                      onClick={() => handleCopyMessage(msg.id, msg.content)}
+                      title="Copy response"
+                    >
+                      {copiedId === msg.id ? (
+                        <>
+                          <Check size={12} color="#10b981" />
+                          <span style={{ color: "#10b981" }}>Copied</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy size={12} />
+                          <span>Copy</span>
+                        </>
+                      )}
+                    </button>
+
+                    <button
+                      className={`msg-action-btn ${speakingId === msg.id ? "speaking" : ""}`}
+                      onClick={() => handleSpeak(msg.id, msg.content)}
+                      title={speakingId === msg.id ? "Stop voice" : "Read aloud"}
+                    >
+                      {speakingId === msg.id ? (
+                        <>
+                          <VolumeX size={12} color="#ef4444" />
+                          <span style={{ color: "#ef4444" }}>Stop</span>
+                        </>
+                      ) : (
+                        <>
+                          <Volume2 size={12} />
+                          <span>Listen</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          ))}
+
+          {loading && (
+            <div className="chat-message-row ai">
+              <div className="message-avatar">
+                <div className="ai-avatar-glow">
+                  <Bot size={18} />
+                  <span className="ai-online-ping" />
+                </div>
+              </div>
+              <div className="message-bubble ai thinking">
+                <div className="neural-wave">
+                  <span />
+                  <span />
+                  <span />
+                  <span />
+                  <span />
+                </div>
+                <span>Synthesizing response with Gemini 3.5...</span>
+              </div>
+            </div>
+          )}
+
+          <div ref={chatBottomRef} />
+        </div>
+
+        {/* Input Bar with Voice Input */}
+        <div className="ai-input-dock">
           <input
             type="text"
-            value={message}
-            onChange={(e) => setMessage(e.target.value)}
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="Ask FutureSync AI something..."
+            placeholder="Ask anything... (coding, system design, study, fitness, finance, science)"
+            disabled={loading}
+          />
+
+          <VoiceInput
+            onTranscript={(transcript) => {
+              setInput(transcript);
+              handleSend(transcript);
+            }}
           />
 
           <button
-            className="gradient-btn"
-            onClick={generateResponse}
-            disabled={loading}
+            className="gradient-btn send-action-btn"
+            onClick={() => handleSend()}
+            disabled={loading || !input.trim()}
           >
-            <Sparkles size={16} />
-
-            {loading ? "Thinking..." : "Ask AI"}
+            <Send size={15} />
+            <span>Send</span>
           </button>
-
         </div>
 
-        {/* QUICK QUESTIONS */}
+        {/* Quick Suggestion Pills */}
         <div className="ai-quick-actions">
-
-          <button
-            onClick={() => {
-              setMessage("How can I improve my productivity?");
-            }}
-          >
-            Improve productivity
-          </button>
-
-          <button
-            onClick={() => {
-              setMessage("How should I study TypeScript?");
-            }}
-          >
-            Study plan
-          </button>
-
-          <button
-            onClick={() => {
-              setMessage("How can I build better habits?");
-            }}
-          >
-            Build habits
-          </button>
-
-          <button
-            onClick={() => {
-              setMessage("How can I reach my goals?");
-            }}
-          >
-            Reach my goals
-          </button>
-
+          {quickPrompts.map((prompt, i) => (
+            <button
+              key={i}
+              className="quick-hologram-pill"
+              onClick={() => {
+                setInput(prompt);
+                handleSend(prompt);
+              }}
+              disabled={loading}
+            >
+              <Sparkles size={12} className="pill-sparkle" />
+              <span>{prompt}</span>
+            </button>
+          ))}
         </div>
-
       </section>
     </>
   );

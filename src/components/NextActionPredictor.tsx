@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import {
   Sparkles,
   Zap,
@@ -17,6 +17,8 @@ import {
   ArrowUpRight,
 } from "lucide-react";
 import { Link } from "react-router-dom";
+import { useTwin } from "../context/TwinContext";
+import { predictNextAction, getGeminiApiKey, type AIPrediction } from "../lib/api";
 
 type EnergyLevel = "high" | "balanced" | "low";
 
@@ -31,116 +33,31 @@ interface ActionItem {
   link: string;
 }
 
-const ACTION_DATABASE: Record<EnergyLevel, ActionItem[]> = {
-  high: [
-    {
-      id: "h1",
-      title: "Deep Code Sprint: TypeScript Architecture",
-      category: "study",
-      durationMinutes: 30,
-      impact: "+20 FutureSync XP",
-      reason: "Peak energy detected. Ideal window for high-friction cognitive problem solving.",
-      icon: BookOpen,
-      link: "/study",
-    },
-    {
-      id: "h2",
-      title: "High-Intensity Fitness: Core & Cardio Burst",
-      category: "fitness",
-      durationMinutes: 25,
-      impact: "+25 Physical Energy",
-      reason: "High bio-rhythm readiness. Physical exertion now will elevate neuroplasticity.",
-      icon: Dumbbell,
-      link: "/fitness",
-    },
-    {
-      id: "h3",
-      title: "Sprint Priority Task: Implement API Data Engine",
-      category: "task",
-      durationMinutes: 35,
-      impact: "High Milestone Impact",
-      reason: "Completes 33% of your active project goals. Best tackled with zero distractions.",
-      icon: CheckSquare,
-      link: "/tasks",
-    },
-  ],
-  balanced: [
-    {
-      id: "b1",
-      title: "Interactive Review: Study Spaced Repetition Cards",
-      category: "study",
-      durationMinutes: 20,
-      impact: "+15 Knowledge Retention",
-      reason: "Moderate energy level. Active recall strengthens long-term memory with low strain.",
-      icon: BookOpen,
-      link: "/study",
-    },
-    {
-      id: "b2",
-      title: "Smart Audit: Review Weekly Spending & Runway",
-      category: "finance",
-      durationMinutes: 15,
-      impact: "+10 Financial Discipline",
-      reason: "Quick 15-minute scan to check if your budget is aligned with your future target.",
-      icon: Wallet,
-      link: "/finances",
-    },
-    {
-      id: "b3",
-      title: "Check off 2 Pending Micro-Tasks",
-      category: "task",
-      durationMinutes: 15,
-      impact: "+12 Productivity Points",
-      reason: "Clears administrative drag from your backlog to free mental bandwidth.",
-      icon: CheckSquare,
-      link: "/tasks",
-    },
-  ],
-  low: [
-    {
-      id: "l1",
-      title: "Mobility Stretch & Hydration Recovery",
-      category: "fitness",
-      durationMinutes: 10,
-      impact: "+15 Physical Recovery",
-      reason: "Low battery detected. High cognitive tasks avoided. Re-center physical circulation.",
-      icon: Dumbbell,
-      link: "/fitness",
-    },
-    {
-      id: "l2",
-      title: "Micro Study: Read 1 Engineering Article / Doc",
-      category: "study",
-      durationMinutes: 10,
-      impact: "+8 Knowledge Pulse",
-      reason: "Gentle low-friction input keeps your daily habit streak alive without burnout.",
-      icon: BookOpen,
-      link: "/study",
-    },
-    {
-      id: "l3",
-      title: "Log Daily Finances & Plan Tomorrow's #1 Focus",
-      category: "finance",
-      durationMinutes: 5,
-      impact: "+5 Mental Clarity",
-      reason: "Closing out the day's open loops prepares your brain for restorative rest.",
-      icon: Wallet,
-      link: "/finances",
-    },
-  ],
+const CATEGORY_META: Record<
+  ActionItem["category"],
+  { icon: typeof BookOpen; link: string }
+> = {
+  study: { icon: BookOpen, link: "/study" },
+  fitness: { icon: Dumbbell, link: "/fitness" },
+  finance: { icon: Wallet, link: "/finances" },
+  task: { icon: CheckSquare, link: "/tasks" },
 };
 
 export default function NextActionPredictor() {
-  const [energy, setEnergy] = useState<EnergyLevel>("balanced");
+  const { data, metrics, apiContext, setEnergy, completeFocusSprint } = useTwin();
+  const energy: EnergyLevel = metrics.energyBand;
+
   const [actionIndex, setActionIndex] = useState(0);
   const [currentTime, setCurrentTime] = useState<Date>(new Date());
-  
+  const [aiPrediction, setAiPrediction] = useState<AIPrediction | null>(null);
+  const [aiLoading, setAiLoading] = useState(false);
+
   // Timer State
   const [isTimerRunning, setIsTimerRunning] = useState(false);
   const [secondsRemaining, setSecondsRemaining] = useState(25 * 60);
   const [initialDuration, setInitialDuration] = useState(25 * 60);
   const [isCompleted, setIsCompleted] = useState(false);
-  
+
   // Ambient Sound State
   const [soundEnabled, setSoundEnabled] = useState(false);
   const audioCtxRef = useRef<AudioContext | null>(null);
@@ -152,9 +69,188 @@ export default function NextActionPredictor() {
     return () => clearInterval(timer);
   }, []);
 
-  // Current action calculation
-  const actionList = ACTION_DATABASE[energy];
-  const currentAction = actionList[actionIndex % actionList.length];
+  // Dynamically build priority action candidates from live Twin state
+  const dynamicActions = useMemo<ActionItem[]>(() => {
+    const pendingTask = data.tasks.find((t) => !t.completed);
+    const dueTopic =
+      data.studyTopics.find((t) => t.reviewDue === "Today") || data.studyTopics[0];
+    const topGoal = data.goals[0];
+
+    if (energy === "high") {
+      return [
+        dueTopic
+          ? {
+              id: `dyn-study-${dueTopic.id}`,
+              title: `Deep Study Sprint: ${dueTopic.title}`,
+              category: "study",
+              durationMinutes: 30,
+              impact: "+20 FutureSync XP",
+              reason: `Peak ${data.energy}% energy detected. ${
+                dueTopic.reviewDue === "Today"
+                  ? "Spaced repetition is due today"
+                  : `Currently at ${dueTopic.progress}% mastery`
+              } — ideal for high-focus absorption.`,
+              icon: BookOpen,
+              link: "/study",
+            }
+          : {
+              id: "dyn-study-fallback",
+              title: "Deep Code Sprint: Architecture & Problem Solving",
+              category: "study",
+              durationMinutes: 30,
+              impact: "+20 FutureSync XP",
+              reason: `Peak ${data.energy}% bio-energy window. Ideal for demanding technical study.`,
+              icon: BookOpen,
+              link: "/study",
+            },
+        pendingTask
+          ? {
+              id: `dyn-task-${pendingTask.id}`,
+              title: `Priority Task: ${pendingTask.title}`,
+              category: "task",
+              durationMinutes: 25,
+              impact: "+15 Task Momentum",
+              reason: `You have ${metrics.pendingTasks} open task${
+                metrics.pendingTasks === 1 ? "" : "s"
+              } supporting your "${topGoal?.title ?? "active"}" goal. Knocking this out lifts your daily score.`,
+              icon: CheckSquare,
+              link: "/tasks",
+            }
+          : {
+              id: "dyn-fitness-high",
+              title: "High-Intensity Fitness: Core & Cardio Burst",
+              category: "fitness",
+              durationMinutes: 25,
+              impact: "+25 Physical Energy",
+              reason: `All tasks cleared and bio-energy is ${data.energy}%. Elevate neuroplasticity with an intense session.`,
+              icon: Dumbbell,
+              link: "/fitness",
+            },
+        {
+          id: "dyn-fitness-cardio",
+          title: "Athletic Output: 25m Strength or Tempo Run",
+          category: "fitness",
+          durationMinutes: 25,
+          impact: "+25 Physical Energy",
+          reason: `With ${data.sleep}h sleep and ${data.energy}% readiness, physical training compounds cognitive stamina.`,
+          icon: Dumbbell,
+          link: "/fitness",
+        },
+      ];
+    }
+
+    if (energy === "balanced") {
+      return [
+        pendingTask
+          ? {
+              id: `bal-task-${pendingTask.id}`,
+              title: `Complete Task: ${pendingTask.title}`,
+              category: "task",
+              durationMinutes: 20,
+              impact: "+15 Productivity Points",
+              reason: `Balanced ${data.energy}% energy is great for steady execution. ${
+                metrics.pendingTasks
+              } pending task${metrics.pendingTasks === 1 ? "" : "s"} remaining today.`,
+              icon: CheckSquare,
+              link: "/tasks",
+            }
+          : {
+              id: "bal-study-fallback",
+              title: `Review Topic: ${dueTopic?.title ?? "Core Concepts"}`,
+              category: "study",
+              durationMinutes: 20,
+              impact: "+15 Knowledge Retention",
+              reason: `Balanced ${data.energy}% energy. Active recall strengthens retention with moderate effort.`,
+              icon: BookOpen,
+              link: "/study",
+            },
+        {
+          id: "bal-finance",
+          title: "Smart Audit: Check Runway & Weekly Spend",
+          category: "finance",
+          durationMinutes: 15,
+          impact: `${metrics.runwayMonths} mo Runway`,
+          reason: `Liquid cushion is $${data.savings.toLocaleString()} across ${
+            data.expenses.length
+          } logged expenses. Review spending alignment in 15 mins.`,
+          icon: Wallet,
+          link: "/finances",
+        },
+        {
+          id: "bal-study",
+          title: `Active Recall: ${dueTopic?.title ?? "Spaced Repetition"}`,
+          category: "study",
+          durationMinutes: 20,
+          impact: "+15 Knowledge Retention",
+          reason: `Currently at ${metrics.avgStudyMastery}% average mastery across ${data.studyTopics.length} topics.`,
+          icon: BookOpen,
+          link: "/study",
+        },
+      ];
+    }
+
+    return [
+      {
+        id: "low-recovery",
+        title: "Mobility Stretch & Hydration Recovery",
+        category: "fitness",
+        durationMinutes: 10,
+        impact: "+10 Energy Restore",
+        reason: `Low bio-energy (${data.energy}%, ${data.sleep}h sleep). Heavy cognitive tasks throttled to prevent burnout.`,
+        icon: Dumbbell,
+        link: "/fitness",
+      },
+      {
+        id: "low-study",
+        title: `Light Micro-Review: ${dueTopic?.title ?? "Engineering Notes"}`,
+        category: "study",
+        durationMinutes: 10,
+        impact: "+8 Streak Protection",
+        reason: `Low-friction 10-minute review protects your ${metrics.topStreak}-day habit streak without strain.`,
+        icon: BookOpen,
+        link: "/study",
+      },
+      {
+        id: "low-finance",
+        title: "Log Daily Finances & Reset Tomorrow's Plan",
+        category: "finance",
+        durationMinutes: 5,
+        impact: "+5 Mental Clarity",
+        reason: `Closing open loops with a quick $${data.monthlyBurn}/mo budget check sets up restorative rest.`,
+        icon: Wallet,
+        link: "/finances",
+      },
+    ];
+  }, [energy, data, metrics]);
+
+  const currentAction: ActionItem = useMemo(() => {
+    if (aiPrediction) {
+      const meta = CATEGORY_META[aiPrediction.category] || CATEGORY_META.task;
+      return {
+        id: `ai-${aiPrediction.title}`,
+        title: aiPrediction.title,
+        category: aiPrediction.category,
+        durationMinutes: aiPrediction.durationMinutes || 25,
+        impact: aiPrediction.impact || "+20 FutureSync XP",
+        reason: aiPrediction.reason,
+        icon: meta.icon,
+        link: meta.link,
+      };
+    }
+    return dynamicActions[actionIndex % dynamicActions.length];
+  }, [aiPrediction, dynamicActions, actionIndex]);
+
+  const handleAiPredict = async () => {
+    setAiLoading(true);
+    const pred = await predictNextAction(apiContext);
+    if (pred) {
+      setAiPrediction(pred);
+    } else {
+      setAiPrediction(null);
+      setActionIndex((prev) => prev + 1);
+    }
+    setAiLoading(false);
+  };
 
   // Update timer duration when action changes
   useEffect(() => {
@@ -163,7 +259,7 @@ export default function NextActionPredictor() {
     setSecondsRemaining(durationSec);
     setIsTimerRunning(false);
     setIsCompleted(false);
-  }, [currentAction.id]);
+  }, [currentAction.id, currentAction.durationMinutes]);
 
   // Focus Countdown
   useEffect(() => {
@@ -175,6 +271,7 @@ export default function NextActionPredictor() {
             setIsTimerRunning(false);
             setIsCompleted(true);
             stopAmbientSound();
+            completeFocusSprint(currentAction.category, currentAction.durationMinutes);
             return 0;
           }
           return prev - 1;
@@ -182,7 +279,13 @@ export default function NextActionPredictor() {
       }, 1000);
     }
     return () => clearInterval(interval);
-  }, [isTimerRunning, secondsRemaining]);
+  }, [
+    isTimerRunning,
+    secondsRemaining,
+    currentAction.category,
+    currentAction.durationMinutes,
+    completeFocusSprint,
+  ]);
 
   // Circadian Phase Calculation
   const hours = currentTime.getHours();
@@ -205,7 +308,7 @@ export default function NextActionPredictor() {
     circadianTag = "✨ Consolidation Phase";
   }
 
-  // Web Audio API ambient brown noise generator (no external files!)
+  // Web Audio API ambient brown noise generator
   const toggleAmbientSound = () => {
     if (soundEnabled) {
       stopAmbientSound();
@@ -218,7 +321,10 @@ export default function NextActionPredictor() {
 
   const startAmbientSound = () => {
     try {
-      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext })
+          .webkitAudioContext;
       if (!audioCtxRef.current) {
         audioCtxRef.current = new AudioCtx();
       }
@@ -227,16 +333,15 @@ export default function NextActionPredictor() {
         ctx.resume();
       }
 
-      // Generate brown noise buffer
       const bufferSize = ctx.sampleRate * 2;
       const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
-      const data = buffer.getChannelData(0);
+      const dataBuf = buffer.getChannelData(0);
       let lastOut = 0.0;
       for (let i = 0; i < bufferSize; i++) {
         const white = Math.random() * 2 - 1;
-        data[i] = (lastOut + 0.02 * white) / 1.02;
-        lastOut = data[i];
-        data[i] *= 3.5;
+        dataBuf[i] = (lastOut + 0.02 * white) / 1.02;
+        lastOut = dataBuf[i];
+        dataBuf[i] *= 3.5;
       }
 
       const noise = ctx.createBufferSource();
@@ -273,7 +378,6 @@ export default function NextActionPredictor() {
     }
   };
 
-  // Cleanup audio on unmount
   useEffect(() => {
     return () => {
       stopAmbientSound();
@@ -291,6 +395,7 @@ export default function NextActionPredictor() {
 
   const progressPct = ((initialDuration - secondsRemaining) / initialDuration) * 100;
   const CategoryIcon = currentAction.icon;
+  const hasGemini = !!getGeminiApiKey();
 
   return (
     <div className="next-action-card">
@@ -311,38 +416,41 @@ export default function NextActionPredictor() {
         <div className="chrono-phase-desc">{circadianPhase}</div>
       </div>
 
-      {/* Energy Level Selector */}
+      {/* Energy Level Selector — synced with Fitness Bio-Energy */}
       <div className="energy-selector-row">
         <span className="energy-label">
-          <Zap size={14} /> Digital Twin Energy:
+          <Zap size={14} /> Digital Twin Energy ({data.energy}%):
         </span>
         <div className="energy-pills">
           <button
             className={`energy-pill ${energy === "high" ? "active high" : ""}`}
             onClick={() => {
-              setEnergy("high");
+              setEnergy(90);
+              setAiPrediction(null);
               setActionIndex(0);
             }}
           >
-            ⚡ High Focus (90-100%)
+            ⚡ High Focus (75-100%)
           </button>
           <button
             className={`energy-pill ${energy === "balanced" ? "active balanced" : ""}`}
             onClick={() => {
-              setEnergy("balanced");
+              setEnergy(65);
+              setAiPrediction(null);
               setActionIndex(0);
             }}
           >
-            🔋 Balanced (60-80%)
+            🔋 Balanced (50-74%)
           </button>
           <button
             className={`energy-pill ${energy === "low" ? "active low" : ""}`}
             onClick={() => {
-              setEnergy("low");
+              setEnergy(35);
+              setAiPrediction(null);
               setActionIndex(0);
             }}
           >
-            🌙 Recovery (30-50%)
+            🌙 Recovery (&lt;50%)
           </button>
         </div>
       </div>
@@ -352,17 +460,37 @@ export default function NextActionPredictor() {
         <div className="prediction-header">
           <div className="prediction-eyebrow">
             <Sparkles size={14} className="sparkle-icon" />
-            <span>AI AUTONOMOUS PREDICTION • WHAT TO DO NEXT</span>
+            <span>
+              {aiPrediction
+                ? "GEMINI LIVE PREDICTION • PERSONALIZED NEXT MOVE"
+                : "TWIN BRAIN PREDICTION • WHAT TO DO NEXT"}
+            </span>
           </div>
 
-          <button
-            className="recalc-btn"
-            onClick={() => setActionIndex((prev) => prev + 1)}
-            title="Recalculate alternative action"
-          >
-            <RefreshCw size={13} />
-            <span>Alternate</span>
-          </button>
+          <div style={{ display: "flex", gap: 8 }}>
+            {hasGemini && (
+              <button
+                className="recalc-btn"
+                onClick={handleAiPredict}
+                disabled={aiLoading}
+                title="Ask Gemini AI to predict based on your live Twin state"
+              >
+                <Sparkles size={13} />
+                <span>{aiLoading ? "Predicting..." : "AI Predict"}</span>
+              </button>
+            )}
+            <button
+              className="recalc-btn"
+              onClick={() => {
+                setAiPrediction(null);
+                setActionIndex((prev) => prev + 1);
+              }}
+              title="Cycle next recommended action"
+            >
+              <RefreshCw size={13} />
+              <span>Alternate</span>
+            </button>
+          </div>
         </div>
 
         <div className="action-details">
