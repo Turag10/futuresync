@@ -19,7 +19,16 @@ import { useTwin } from "../context/TwinContext";
 type Props = { user: User; onLogout: () => void };
 
 export default function Dashboard({ user, onLogout }: Props) {
-  const { data, metrics } = useTwin();
+  const { data, metrics, syncStatus } = useTwin();
+
+  const syncLabel =
+    syncStatus === "synced"
+      ? "● Cloud Synced (Supabase)"
+      : syncStatus === "syncing"
+      ? "◐ Syncing to Cloud..."
+      : syncStatus === "offline"
+      ? "● Offline Cache Mode"
+      : "● All 6 Life Systems Synced (Local)";
 
   const savingsDisplay =
     data.savings >= 1000
@@ -58,7 +67,7 @@ export default function Dashboard({ user, onLogout }: Props) {
       {/* Digital Twin 6-Pillar Ecosystem Grid */}
       <div className="section-subtitle-row">
         <h3>Digital Twin Synchronization Matrix</h3>
-        <span className="live-status-pill">● All 6 Life Systems Synced</span>
+        <span className="live-status-pill">{syncLabel}</span>
       </div>
 
       <div className="stats-grid digital-twin-grid">

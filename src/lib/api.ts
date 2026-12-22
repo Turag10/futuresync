@@ -1,4 +1,7 @@
-const BACKEND_URL = import.meta.env.VITE_API_URL || "http://localhost:3001";
+const BACKEND_URL = (import.meta.env.VITE_API_URL || "http://localhost:3001").replace(
+  /\/+$/,
+  ""
+);
 
 export interface TwinContext {
   goals?: { title: string; progress: number }[];
@@ -15,124 +18,34 @@ export interface ChatMessage {
   content: string;
 }
 
-const SYSTEM_PROMPT = `You are FutureSync AI — an intelligent, futuristic digital twin companion embedded in FutureSync.
-You help users optimize their daily life across 6 interconnected dimensions:
-1. Goals — Long-term milestones
-2. Tasks — Actionable daily items
-3. Study & Skills — Learning roadmaps, spaced repetition
-4. Fitness & Bio-Energy — Physical readiness, workouts, energy
-5. Smart Finances — Budget tracking, runway radar, impulse control
-6. Habits — Daily routines and consistency
-
-You can answer ANY question the user asks — whether about coding, life, science, philosophy, planning, or general curiosity.
-Be insightful, actionable, concise, and encourage compounding progress. Use relevant emojis for visual clarity.`;
-
-/* ─── API Key Management ─── */
-export function getGeminiApiKey(): string {
-  return (
-    localStorage.getItem("futuresync_gemini_key") ||
-    import.meta.env.VITE_GEMINI_API_KEY ||
-    ""
-  );
+export interface BackendHealth {
+  online: boolean;
+  aiConnected: boolean;
+  model?: string;
 }
 
-export function setGeminiApiKey(key: string): void {
-  if (key) {
-    localStorage.setItem("futuresync_gemini_key", key.trim());
-  } else {
-    localStorage.removeItem("futuresync_gemini_key");
+/* ─── Check Backend & Server-Side AI Status ─── */
+export async function checkBackendHealth(): Promise<BackendHealth> {
+  try {
+    const res = await fetch(`${BACKEND_URL}/api/health`);
+    if (!res.ok) return { online: false, aiConnected: false };
+    const data = await res.json();
+    return {
+      online: data.status === "ok",
+      aiConnected: Boolean(data.ai),
+      model: typeof data.model === "string" ? data.model : undefined,
+    };
+  } catch {
+    return { online: false, aiConnected: false };
   }
 }
 
-/* ─── Direct Google Gemini REST API Call ─── */
-async function callGeminiDirect(
-  apiKey: string,
-  message: string,
-  history: ChatMessage[] = [],
-  context?: TwinContext
-): Promise<string> {
-  const contents = [];
-
-  for (const msg of history.slice(-8)) {
-    contents.push({
-      role: msg.role === "user" ? "user" : "model",
-      parts: [{ text: msg.content }],
-    });
-  }
-
-  let userText = message;
-  if (context) {
-    userText = `[User Live Digital Twin State: ${JSON.stringify(context)}]\n\n${message}`;
-  }
-
-  contents.push({
-    role: "user",
-    parts: [{ text: userText }],
-  });
-
-  const models = [
-    "gemini-3.5-flash",
-    "gemini-3.5-flash-lite",
-    "gemini-3.8-flash",
-    "gemini-flash-latest",
-  ];
-  let lastError: unknown = null;
-
-  for (const model of models) {
-    try {
-      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
-      const response = await fetch(endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents,
-          systemInstruction: {
-            parts: [{ text: SYSTEM_PROMPT }],
-          },
-          generationConfig: {
-            temperature: 0.7,
-            maxOutputTokens: 1000,
-          },
-        }),
-      });
-
-      if (!response.ok) {
-        const errJson = await response.json().catch(() => ({}));
-        throw new Error(errJson?.error?.message || `HTTP ${response.status}`);
-      }
-
-      const data = await response.json();
-      const answer = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (answer) return answer.trim();
-    } catch (e) {
-      lastError = e;
-      continue;
-    }
-  }
-
-  throw lastError || new Error("Failed to generate response from Gemini");
-}
-
-/* ─── Chat with AI (Direct Gemini -> Backend -> Fallback) ─── */
+/* ─── Chat with AI (Strictly via Backend Proxy -> Fallback) ─── */
 export async function chatWithAI(
   message: string,
   history: ChatMessage[] = [],
   context?: TwinContext
 ): Promise<string> {
-  const directKey = getGeminiApiKey();
-
-  // 1. If direct Gemini API key is configured, call Gemini API directly!
-  if (directKey) {
-    try {
-      return await callGeminiDirect(directKey, message, history, context);
-    } catch (err: unknown) {
-      console.warn("Direct Gemini call failed:", err);
-      const errMsg = err instanceof Error ? err.message : String(err);
-      return `⚠️ Gemini API Error: ${errMsg}\n\nPlease verify that your API key is active in Google AI Studio.`;
-    }
-  }
-
-  // 2. Try local Node/Express backend if running
   try {
     const res = await fetch(`${BACKEND_URL}/api/chat`, {
       method: "POST",
@@ -143,16 +56,17 @@ export async function chatWithAI(
     if (res.ok) {
       const data = await res.json();
       if (data.response) return data.response;
+    } else if (res.status === 429) {
+      return "⏳ Rate limit reached. Please wait a few seconds before sending another message.";
     }
   } catch {
-    // Backend offline
+    // Backend offline — fall through to local guidance
   }
 
-  // 3. Fallback when no API key is provided
   return fallbackChat(message);
 }
 
-/* ─── Predict next action ─── */
+/* ─── Predict next action (Strictly via Backend Proxy) ─── */
 export interface AIPrediction {
   title: string;
   category: "study" | "fitness" | "finance" | "task";
@@ -164,48 +78,6 @@ export interface AIPrediction {
 export async function predictNextAction(
   twinState: TwinContext
 ): Promise<AIPrediction | null> {
-  const directKey = getGeminiApiKey();
-
-  if (directKey) {
-    try {
-      const prompt = `Based on the user's digital twin state below, recommend the single highest-impact action they should take right now.
-State:
-${JSON.stringify(twinState, null, 2)}
-
-Respond with ONLY valid raw JSON:
-{
-  "title": "Action title (5-8 words)",
-  "category": "study",
-  "durationMinutes": 25,
-  "impact": "+20 FutureSync XP",
-  "reason": "1-2 sentence explanation of why this matters now."
-}
-Category MUST be one of: "study", "fitness", "finance", "task"`;
-
-      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent?key=${directKey}`;
-      const res = await fetch(endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [{ role: "user", parts: [{ text: prompt }] }],
-          generationConfig: { responseMimeType: "application/json" },
-        }),
-      });
-
-      if (res.ok) {
-        const data = await res.json();
-        let raw = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || "";
-        if (raw.startsWith("```")) {
-          raw = raw.replace(/^```json?\n?/, "").replace(/\n?```$/, "");
-        }
-        return JSON.parse(raw);
-      }
-    } catch (e) {
-      console.warn("Direct predict failed:", e);
-    }
-  }
-
-  // Try backend
   try {
     const res = await fetch(`${BACKEND_URL}/api/predict`, {
       method: "POST",
@@ -215,16 +87,16 @@ Category MUST be one of: "study", "fitness", "finance", "task"`;
 
     if (res.ok) {
       const data = await res.json();
-      return data.prediction;
+      return data.prediction ?? null;
     }
   } catch {
-    // Offline
+    // Backend offline
   }
 
   return null;
 }
 
-/* ─── Fallback Chat ─── */
+/* ─── Fallback Chat (when backend or server API key is unavailable) ─── */
 function fallbackChat(message: string): string {
   const t = message.toLowerCase();
 
@@ -256,5 +128,5 @@ function fallbackChat(message: string): string {
     return "🌙 Restorative sleep is your #1 cognitive multiplier. Aim for a consistent wind-down window at 10:30 PM. High sleep quality directly powers tomorrow's Deep Work block.";
   }
 
-  return `🤖 I'm currently in offline demo mode. To let me answer ANY question (coding, math, questions, or personalized plans) with live AI, click the "⚡ Connect API Key" button above and paste your free Google Gemini API key!`;
+  return "🤖 AI backend is currently in offline demo mode. To enable secure live Gemini responses, start the Express server (`cd server && npm run dev`) with `GEMINI_API_KEY` set in `server/.env`.";
 }

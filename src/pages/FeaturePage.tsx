@@ -14,11 +14,9 @@ import {
   Copy,
   DollarSign,
   Dumbbell,
-  ExternalLink,
   Flame,
   Goal,
   HeartPulse,
-  Key,
   Plus,
   RotateCcw,
   Send,
@@ -37,7 +35,7 @@ import DashboardShell from "../components/DashboardShell";
 import VoiceInput from "../components/VoiceInput";
 import FormattedMessage from "../components/FormattedMessage";
 import { useTwin } from "../context/TwinContext";
-import { chatWithAI, getGeminiApiKey, setGeminiApiKey, ChatMessage } from "../lib/api";
+import { chatWithAI, checkBackendHealth, type BackendHealth, type ChatMessage } from "../lib/api";
 
 type Props = {
   user: User;
@@ -982,13 +980,25 @@ function AIPage() {
   ]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
-  const [apiKey, setApiKey] = useState(() => getGeminiApiKey());
-  const [tempKey, setTempKey] = useState("");
-  const [showKeyModal, setShowKeyModal] = useState(false);
-  const [savedSuccess, setSavedSuccess] = useState(false);
+  const [backendHealth, setBackendHealth] = useState<BackendHealth>({
+    online: false,
+    aiConnected: false,
+  });
+  const [checkingHealth, setCheckingHealth] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [speakingId, setSpeakingId] = useState<string | null>(null);
   const chatBottomRef = useRef<HTMLDivElement>(null);
+
+  const refreshHealth = async () => {
+    setCheckingHealth(true);
+    const status = await checkBackendHealth();
+    setBackendHealth(status);
+    setCheckingHealth(false);
+  };
+
+  useEffect(() => {
+    refreshHealth();
+  }, []);
 
   useEffect(() => {
     chatBottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -1042,7 +1052,7 @@ function AIPage() {
           id: `ai-err-${Date.now()}`,
           role: "ai",
           content:
-            "⚠️ Request failed. If you configured an API key, please verify it is active in Google AI Studio.",
+            "⚠️ Request failed. Please verify the FutureSync backend server is running and GEMINI_API_KEY is configured in server/.env.",
           timestamp: new Date().toLocaleTimeString([], {
             hour: "2-digit",
             minute: "2-digit",
@@ -1096,16 +1106,6 @@ function AIPage() {
     ]);
   };
 
-  const handleSaveKey = () => {
-    setGeminiApiKey(tempKey);
-    setApiKey(tempKey);
-    setSavedSuccess(true);
-    setTimeout(() => {
-      setSavedSuccess(false);
-      setShowKeyModal(false);
-    }, 1000);
-  };
-
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Enter") {
       handleSend();
@@ -1128,74 +1128,32 @@ function AIPage() {
         desc="Powered by Gemini — Ask any question across coding, productivity, science, or life planning."
       />
 
-      {/* API Key Status Bar */}
+      {/* Server AI Status Bar (API key stays strictly on backend) */}
       <div className="ai-status-banner">
         <div className="ai-status-left">
-          <span className={`status-dot ${apiKey ? "connected" : "demo"}`} />
+          <span className={`status-dot ${backendHealth.aiConnected ? "connected" : "demo"}`} />
           <span>
-            {apiKey ? (
-              <strong>Gemini Live AI Active • Unlimited Intelligence</strong>
+            {backendHealth.aiConnected ? (
+              <strong>
+                Server AI Connected • {backendHealth.model || "Gemini"} (Key secured server-side)
+              </strong>
+            ) : backendHealth.online ? (
+              <span>Backend Online • Set GEMINI_API_KEY in server/.env to enable Live AI</span>
             ) : (
-              <span>Demo Mode • Add Free Gemini Key for Live Intelligence</span>
+              <span>Demo Mode • Start backend server (npm run dev in server/) for Live AI</span>
             )}
           </span>
         </div>
 
         <button
           className="api-key-btn"
-          onClick={() => {
-            setTempKey(apiKey);
-            setShowKeyModal(!showKeyModal);
-          }}
+          onClick={refreshHealth}
+          disabled={checkingHealth}
         >
-          <Key size={14} />
-          {apiKey ? "Edit Gemini Key" : "⚡ Connect Free API Key"}
+          <Sparkles size={14} />
+          {checkingHealth ? "Checking..." : "Check Server Status"}
         </button>
       </div>
-
-      {/* API Key Modal / Drawer */}
-      {showKeyModal && (
-        <div className="api-key-drawer">
-          <div className="drawer-header">
-            <h4>Google Gemini API Key Setup</h4>
-            <a
-              href="https://aistudio.google.com/apikey"
-              target="_blank"
-              rel="noreferrer"
-              className="key-link"
-            >
-              Get Free Key from Google AI Studio <ExternalLink size={12} />
-            </a>
-          </div>
-          <p className="drawer-desc">
-            Your key is saved 100% locally in your browser. With a free Gemini key, you can ask literally ANY question and receive instantaneous real-time AI responses.
-          </p>
-          <div className="key-input-row">
-            <input
-              type="password"
-              placeholder="Paste your Google AI Studio key (AIzaSy...)"
-              value={tempKey}
-              onChange={(e) => setTempKey(e.target.value)}
-            />
-            <button className="gradient-btn" onClick={handleSaveKey}>
-              {savedSuccess ? "Saved! ✓" : "Save Key"}
-            </button>
-            {apiKey && (
-              <button
-                className="icon-btn"
-                title="Remove API Key"
-                onClick={() => {
-                  setGeminiApiKey("");
-                  setApiKey("");
-                  setTempKey("");
-                }}
-              >
-                <Trash2 size={16} />
-              </button>
-            )}
-          </div>
-        </div>
-      )}
 
       {/* Futuristic Cyber Deck Chat Thread */}
       <section className="panel ai-feature-panel cyber-deck">
@@ -1208,11 +1166,13 @@ function AIPage() {
             </div>
             <div className="deck-badge">
               <Terminal size={13} />
-              <span>FUTURESYNC NEURAL INTERFACE // V3.5</span>
+              <span>FUTURESYNC NEURAL INTERFACE</span>
             </div>
           </div>
           <div className="deck-controls">
-            <span className="model-chip">⚡ GEMINI-3.5-FLASH</span>
+            <span className="model-chip">
+              ⚡ {(backendHealth.model || "GEMINI-2.0-FLASH").toUpperCase()}
+            </span>
             <button
               className="deck-tool-btn"
               onClick={handleClearChat}

@@ -65,14 +65,22 @@ create table if not exists expenses (
 
 -- User profile / settings
 create table if not exists profiles (
-  id         uuid primary key references auth.users(id) on delete cascade,
-  name       text,
-  energy     int default 75,
-  sleep      numeric(3,1) default 7.0,
-  savings    numeric(12,2) default 0,
-  monthly_burn numeric(10,2) default 0,
-  created_at timestamptz default now()
+  id                  uuid primary key references auth.users(id) on delete cascade,
+  name                text,
+  energy              int default 75,
+  sleep               numeric(3,1) default 7.0,
+  savings             numeric(12,2) default 0,
+  monthly_burn        numeric(10,2) default 2100,
+  study_minutes_today int default 0,
+  sprints_completed   int default 0,
+  xp                  int default 0,
+  created_at          timestamptz default now()
 );
+
+-- Safe migrations for existing deployments
+alter table profiles add column if not exists study_minutes_today int default 0;
+alter table profiles add column if not exists sprints_completed int default 0;
+alter table profiles add column if not exists xp int default 0;
 
 -- ─── Row Level Security ───
 alter table goals        enable row level security;

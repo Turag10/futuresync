@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useTwin } from "../context/TwinContext";
-import { predictNextAction, getGeminiApiKey, type AIPrediction } from "../lib/api";
+import { predictNextAction, checkBackendHealth, type AIPrediction } from "../lib/api";
 
 type EnergyLevel = "high" | "balanced" | "low";
 
@@ -393,9 +393,20 @@ export default function NextActionPredictor() {
     return `${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`;
   };
 
+  const [hasGemini, setHasGemini] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    checkBackendHealth().then((health) => {
+      if (active) setHasGemini(health.aiConnected);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const progressPct = ((initialDuration - secondsRemaining) / initialDuration) * 100;
   const CategoryIcon = currentAction.icon;
-  const hasGemini = !!getGeminiApiKey();
 
   return (
     <div className="next-action-card">

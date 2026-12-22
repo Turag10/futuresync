@@ -3,6 +3,7 @@ import { Eye, EyeOff, LockKeyhole, Mail, UserRound } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import Logo from "../components/Logo";
 import type { User } from "../App";
+import { supabase, supabaseConfigured } from "../lib/supabase";
 
 type Props = { onSignup: (user: User) => void };
 
@@ -15,12 +16,47 @@ export default function Signup({ onSignup }: Props) {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
+    setError("");
+    setNotice("");
     if (!name || !email || !password || !confirm) return setError("Please complete all fields.");
+    if (password.length < 6) return setError("Password must be at least 6 characters.");
     if (password !== confirm) return setError("Passwords do not match.");
-    onSignup({ name, email });
+
+    if (supabaseConfigured && supabase) {
+      setLoading(true);
+      const { data, error: authError } = await supabase.auth.signUp({
+        email: email.trim(),
+        password,
+        options: {
+          data: { name: name.trim() },
+        },
+      });
+      setLoading(false);
+
+      if (authError) {
+        return setError(authError.message);
+      }
+
+      if (data.session?.user?.email) {
+        onSignup({
+          id: data.session.user.id,
+          name: name.trim(),
+          email: data.session.user.email,
+        });
+        navigate("/dashboard");
+      } else {
+        setNotice("Account created! Please check your email to confirm, then log in.");
+      }
+      return;
+    }
+
+    // Local fallback when Supabase env vars are not configured
+    onSignup({ name: name.trim(), email: email.trim() });
     navigate("/dashboard");
   };
 
@@ -47,7 +83,10 @@ export default function Signup({ onSignup }: Props) {
           <label>Confirm Password</label>
           <div className="input-wrap"><LockKeyhole size={17}/><input type={showConfirmPassword ? "text" : "password"} value={confirm} onChange={e=>setConfirm(e.target.value)} placeholder="Confirm your password"/><button type="button" className="input-icon-btn" onClick={()=>setShowConfirmPassword(!showConfirmPassword)}>{showConfirmPassword?<EyeOff size={17}/>:<Eye size={17}/>}</button></div>
           {error && <div className="form-error">{error}</div>}
-          <button className="gradient-btn full" type="submit">Create Account</button>
+          {notice && <div className="form-success" style={{ color: "#34d399", fontSize: "0.9rem", marginBottom: "0.75rem" }}>{notice}</div>}
+          <button className="gradient-btn full" type="submit" disabled={loading}>
+            {loading ? "Creating Account..." : "Create Account"}
+          </button>
           <p className="switch-auth">Already have an account? <Link to="/login">Login</Link></p>
         </form>
       </div>

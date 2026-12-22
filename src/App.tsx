@@ -9,6 +9,7 @@ import { TwinProvider } from "./context/TwinContext";
 import { supabase, supabaseConfigured } from "./lib/supabase";
 
 export type User = {
+  id?: string;
   name: string;
   email: string;
 };
@@ -37,6 +38,7 @@ export default function App() {
       const u = data.session?.user;
       if (u?.email) {
         setUser({
+          id: u.id,
           name:
             (u.user_metadata?.name as string | undefined) ||
             u.email.split("@")[0] ||
@@ -46,16 +48,19 @@ export default function App() {
       }
     });
 
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
       const u = session?.user;
       if (u?.email) {
         setUser({
+          id: u.id,
           name:
             (u.user_metadata?.name as string | undefined) ||
             u.email.split("@")[0] ||
             "User",
           email: u.email,
         });
+      } else if (event === "SIGNED_OUT") {
+        setUser(null);
       }
     });
 
@@ -70,7 +75,7 @@ export default function App() {
   };
 
   return (
-    <TwinProvider userEmail={user?.email}>
+    <TwinProvider userId={user?.id} userEmail={user?.email}>
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/login" element={user ? <Navigate to="/dashboard" replace /> : <Login onLogin={setUser} />} />

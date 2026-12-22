@@ -3,6 +3,7 @@ import { Eye, EyeOff, LockKeyhole, Mail } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import Logo from "../components/Logo";
 import type { User } from "../App";
+import { supabase, supabaseConfigured } from "../lib/supabase";
 
 type Props = { onLogin: (user: User) => void };
 
@@ -12,11 +13,42 @@ export default function Login({ onLogin }: Props) {
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
+    setError("");
     if (!email || !password) return setError("Please enter your email and password.");
-    onLogin({ name: email.split("@")[0] || "Raihan", email });
+
+    if (supabaseConfigured && supabase) {
+      setLoading(true);
+      const { data, error: authError } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password,
+      });
+      setLoading(false);
+
+      if (authError) {
+        return setError(authError.message);
+      }
+
+      const u = data.user;
+      if (u?.email) {
+        onLogin({
+          id: u.id,
+          name:
+            (u.user_metadata?.name as string | undefined) ||
+            u.email.split("@")[0] ||
+            "User",
+          email: u.email,
+        });
+        navigate("/dashboard");
+      }
+      return;
+    }
+
+    // Local fallback when Supabase env vars are not configured
+    onLogin({ name: email.split("@")[0] || "Raihan", email: email.trim() });
     navigate("/dashboard");
   };
 
@@ -43,7 +75,9 @@ export default function Login({ onLogin }: Props) {
           <div className="input-wrap"><LockKeyhole size={17} /><input type={show ? "text" : "password"} placeholder="Enter your password" value={password} onChange={e => setPassword(e.target.value)} /><button type="button" className="input-icon-btn" onClick={() => setShow(!show)}>{show ? <EyeOff size={17}/> : <Eye size={17}/>}</button></div>
           <div className="auth-row"><label className="remember"><input type="checkbox" defaultChecked /> Remember me</label><a href="#forgot">Forgot Password?</a></div>
           {error && <div className="form-error">{error}</div>}
-          <button className="gradient-btn full" type="submit">Login</button>
+          <button className="gradient-btn full" type="submit" disabled={loading}>
+            {loading ? "Logging in..." : "Login"}
+          </button>
           <div className="or"><span>Or</span></div>
           <p className="switch-auth">Don't have an account? <Link to="/signup">Sign Up</Link></p>
         </form>
