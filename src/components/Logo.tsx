@@ -8,7 +8,7 @@ export default function Logo({ compact = false }: { compact?: boolean }) {
       to="/dashboard"
       aria-label="FutureSync dashboard"
     >
-      <img src="/images/futuresync-logo.png" alt="FutureSync" />
+      <img src={`${import.meta.env.BASE_URL}images/futuresync-logo.png`} alt="FutureSync" />
     </Link>
   );
 }

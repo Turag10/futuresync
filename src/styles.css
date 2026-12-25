@@ -65,7 +65,7 @@ button { cursor: pointer; }
 .hero-actions .gradient-btn, .hero-actions .ghost-btn { font-size: 11px; padding: 10px 22px; }
 .hero-art {
   position: relative; min-height: 408px; overflow: hidden;
-  background-image: url('/images/hero-scenery.jpg'); background-size: cover; background-position: center;
+  background-image: var(--hero-bg); background-size: cover; background-position: center;
 }
 .hero-art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, #040b17 0%, #040b1700 28%), linear-gradient(0deg, #040b1730, transparent 55%); }
 .hero-note { display: none; }
@@ -94,7 +94,7 @@ button { cursor: pointer; }
 .auth-page { min-height: 100vh; display: grid; grid-template-columns: 49% 51%; background: #030a15; }
 .auth-visual {
   position: relative; overflow: hidden; padding: 23px 32px;
-  background-image: linear-gradient(180deg, #06152cbb, #061022b8 58%, #030b17ee), url('/images/hero-scenery.jpg');
+  background-image: linear-gradient(180deg, #06152cbb, #061022b8 58%, #030b17ee), var(--hero-bg);
   background-size: cover; background-position: center bottom;
   border-right: 1px solid #18314f;
 }
@@ -172,7 +172,7 @@ button { cursor: pointer; }
 .dashboard-hero {
   min-height: 220px; margin-top: 21px; overflow: hidden; position: relative;
   border: 1px solid #1e4169; border-radius: 10px;
-  background-image: linear-gradient(90deg, #051122f7 0%, #061326db 32%, #06132640 66%, #0613260c 100%), url('/images/hero-scenery.jpg');
+  background-image: linear-gradient(90deg, #051122f7 0%, #061326db 32%, #06132640 66%, #0613260c 100%), var(--hero-bg);
   background-size: cover; background-position: center;
 }
 .dashboard-hero-copy { max-width: 510px; padding: 29px; position: relative; z-index: 2; }
