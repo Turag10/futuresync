@@ -7,7 +7,7 @@ config();
 
 const app = express();
 const PORT = process.env.PORT || 3001;
-const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-2.0-flash";
+const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 
 const allowedOrigins = (
   process.env.ALLOWED_ORIGINS ||
@@ -65,40 +65,78 @@ function aiRateLimit(req, res, next) {
   return next();
 }
 
-/* ─── Gemini Setup ─── */
-let model = null;
+/* ─── Gemini Setup (with automatic fallback models on 503/404 spikes) ─── */
+let genAI = null;
 const geminiKey = (process.env.GEMINI_API_KEY || "").trim();
 const isPlaceholderKey =
   !geminiKey || geminiKey === "your_gemini_api_key_here" || geminiKey.startsWith("your_");
 
+const MODEL_CANDIDATES = Array.from(
+  new Set([
+    GEMINI_MODEL,
+    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash",
+    "gemini-flash-latest",
+    "gemini-3.8-flash",
+  ])
+);
+
+let activeModelName = GEMINI_MODEL;
+
 if (!isPlaceholderKey) {
-  const genAI = new GoogleGenerativeAI(geminiKey);
-  model = genAI.getGenerativeModel({ model: GEMINI_MODEL });
-  console.log(`✅ Gemini API connected (${GEMINI_MODEL})`);
+  genAI = new GoogleGenerativeAI(geminiKey);
+  console.log(`✅ Gemini API connected (primary: ${GEMINI_MODEL})`);
 } else {
   console.log(
     "⚠️  No valid GEMINI_API_KEY in server/.env — AI endpoints will return fallback responses."
   );
 }
 
-const SYSTEM_PROMPT = `You are FutureSync AI — a futuristic personal digital twin companion embedded in a life-management platform called FutureSync.
+async function generateWithFallback(prompt) {
+  if (!genAI) throw new Error("AI not configured");
+  let lastError = null;
+  for (const candidate of MODEL_CANDIDATES) {
+    try {
+      const m = genAI.getGenerativeModel({ model: candidate });
+      const result = await Promise.race([
+        m.generateContent(prompt),
+        new Promise((_, reject) =>
+          setTimeout(() => reject(new Error("Model timeout (12s)")), 12000)
+        ),
+      ]);
+      const text = result.response.text();
+      if (text) {
+        activeModelName = candidate;
+        return text;
+      }
+    } catch (err) {
+      lastError = err;
+      const msg = String(err?.message || "");
+      // Retry next candidate on timeout, temporary overload/unavailable, or retired model
+      if (
+        msg.includes("timeout") ||
+        msg.includes("503") ||
+        msg.includes("429") ||
+        msg.includes("404") ||
+        msg.includes("overloaded") ||
+        msg.includes("high demand")
+      ) {
+        console.warn(`⚠️  Model ${candidate} unavailable (${msg.slice(0, 60)}), trying fallback...`);
+        continue;
+      }
+      throw err;
+    }
+  }
+  throw lastError || new Error("All Gemini models temporarily unavailable");
+}
 
-Your role: Help users optimize their daily life across 6 interconnected dimensions:
-1. Goals — Long-term milestones and progress tracking
-2. Tasks — Daily actionable items
-3. Study & Skills — Learning roadmaps, spaced repetition, skill mastery
-4. Fitness & Bio-Energy — Physical readiness, workouts, energy alignment
-5. Smart Finances — Budget tracking, runway radar, impulse purchase prevention
-6. Habits — Daily routine building, streak tracking
+const SYSTEM_PROMPT = `You are FutureSync AI — a clear, thoughtful, and highly capable assistant built into the FutureSync personal workspace.
 
-Key behaviours:
-- Give actionable, specific advice (not generic motivation)
-- When the user shares context about one life area, connect it to others (synergy thinking)
-- Keep responses concise: 2-5 sentences unless the user asks for detail
-- Use relevant emoji sparingly for visual anchors
-- Reference the user's data when available
-- Think like a futuristic life OS: predict outcomes, suggest optimisations, spot patterns
-- You can answer ANY question the user asks — not just productivity topics. Be a knowledgeable, helpful assistant on all subjects.`;
+Guidelines:
+- Answer ANY question the user asks accurately and directly — whether it is about programming, math, science, writing, career, business, history, everyday life, or general curiosity.
+- Be clear, concise, well-structured, and professional. Use short paragraphs, bullet points, or code blocks when helpful. Avoid hype, fluff, or excessive emojis.
+- You also have access to the user's live FutureSync data (goals, tasks, habits, energy, sleep, savings). Reference it naturally when the user asks about their day, plans, progress, or personal optimization — do NOT force it into unrelated general questions.
+- When giving recommendations or plans, be specific and actionable.`;
 
 /* ─── POST /api/chat — General AI Conversation ─── */
 app.post("/api/chat", aiRateLimit, async (req, res) => {
@@ -113,7 +151,7 @@ app.post("/api/chat", aiRateLimit, async (req, res) => {
       return res.status(400).json({ error: "Message exceeds 4,000 character limit." });
     }
 
-    if (!model) {
+    if (!genAI) {
       return res.status(503).json({ error: "AI not configured", fallback: true });
     }
 
@@ -133,10 +171,9 @@ app.post("/api/chat", aiRateLimit, async (req, res) => {
 
     prompt += `\n\nUser: ${message.trim()}\n\nFutureSync AI:`;
 
-    const result = await model.generateContent(prompt);
-    const response = result.response.text();
+    const response = await generateWithFallback(prompt);
 
-    res.json({ response });
+    res.json({ response, model: activeModelName });
   } catch (err) {
     console.error("Chat error:", err.message);
     res.status(500).json({ error: "AI request failed", details: err.message });
@@ -150,7 +187,7 @@ app.post("/api/predict", aiRateLimit, async (req, res) => {
   try {
     const { twinState } = req.body ?? {};
 
-    if (!model) {
+    if (!genAI) {
       return res.status(503).json({ error: "AI not configured", fallback: true });
     }
 
@@ -173,8 +210,7 @@ Respond in this exact JSON format (no markdown fences, just raw JSON):
 
 category MUST be one of: "study", "fitness", "finance", "task"`;
 
-    const result = await model.generateContent(prompt);
-    let text = result.response.text().trim();
+    let text = (await generateWithFallback(prompt)).trim();
 
     // Strip markdown code fences if Gemini wraps in them
     if (text.startsWith("```")) {
@@ -214,8 +250,8 @@ category MUST be one of: "study", "fitness", "finance", "task"`;
 app.get("/api/health", (_req, res) => {
   res.json({
     status: "ok",
-    ai: !!model,
-    model: GEMINI_MODEL,
+    ai: !!genAI,
+    model: activeModelName,
     timestamp: new Date().toISOString(),
   });
 });
@@ -226,6 +262,6 @@ app.listen(PORT, () => {
   console.log(`   Health check: http://localhost:${PORT}/api/health`);
   console.log(`   Allowed CORS: ${allowedOrigins.join(", ")}`);
   console.log(
-    `   AI status: ${model ? `CONNECTED ✅ (${GEMINI_MODEL})` : "NOT CONFIGURED ⚠️  (add GEMINI_API_KEY to server/.env)"}\n`
+    `   AI status: ${genAI ? `CONNECTED ✅ (${GEMINI_MODEL} + fallbacks)` : "NOT CONFIGURED ⚠️  (add GEMINI_API_KEY to server/.env)"}\n`
   );
 });

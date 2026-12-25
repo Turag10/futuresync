@@ -40,7 +40,7 @@ export async function checkBackendHealth(): Promise<BackendHealth> {
   }
 }
 
-/* ─── Chat with AI (Backend Gemini Proxy -> Context-Aware Local Assistant) ─── */
+/* ─── Chat with AI (Backend Gemini Proxy -> Smart Local Assistant) ─── */
 export async function chatWithAI(
   message: string,
   history: ChatMessage[] = [],
@@ -60,7 +60,7 @@ export async function chatWithAI(
       return "You're sending messages very quickly. Please wait a few seconds and try again.";
     }
   } catch {
-    // Backend offline — fall through to context-aware local assistant
+    // Backend offline — fall through to local assistant
   }
 
   return buildSmartLocalResponse(message, context);
@@ -96,141 +96,195 @@ export async function predictNextAction(
   return null;
 }
 
-/* ─── Context-Aware Local Assistant (realistic, personalized fallback) ─── */
+/* ─── Safe Basic Arithmetic Helper (no eval) ─── */
+function trySolveMath(input: string): string | null {
+  const lower = input.toLowerCase().trim();
+
+  // Percentage: e.g. "15% of 240"
+  const pctMatch = lower.match(/(\d+(?:\.\d+)?)\s*%\s*of\s*(\d+(?:\.\d+)?)/);
+  if (pctMatch) {
+    const pct = Number(pctMatch[1]);
+    const base = Number(pctMatch[2]);
+    const ans = (pct / 100) * base;
+    return `**${pct}% of ${base}** is **${Number(ans.toFixed(4))}**.`;
+  }
+
+  // Binary arithmetic: e.g. "what is 25 * 48" or "144 / 12"
+  const exprMatch = lower.match(/(-?\d+(?:\.\d+)?)\s*([+\-*/x×÷^])\s*(-?\d+(?:\.\d+)?)/);
+  if (!exprMatch) return null;
+  const a = Number(exprMatch[1]);
+  const op = exprMatch[2];
+  const b = Number(exprMatch[3]);
+  if (!Number.isFinite(a) || !Number.isFinite(b)) return null;
+
+  let res: number;
+  if (op === "+") res = a + b;
+  else if (op === "-") res = a - b;
+  else if (op === "*" || op === "x" || op === "×") res = a * b;
+  else if (op === "/" || op === "÷") {
+    if (b === 0) return "Division by zero is undefined.";
+    res = a / b;
+  } else if (op === "^") res = Math.pow(a, b);
+  else return null;
+
+  return `${a} ${op} ${b} = **${Number(res.toFixed(6))}**`;
+}
+
+/* ─── Context-Aware Local Assistant ─── */
 function buildSmartLocalResponse(message: string, context?: TwinContext): string {
   const t = message.toLowerCase().trim();
+
+  // 1. Direct math questions
+  const mathAnswer = trySolveMath(message);
+  if (mathAnswer && (/\d/.test(t) && (t.includes("what is") || t.includes("calculate") || t.includes("=") || t.includes("% of") || /^[\d\s+\-*/x×÷^().?]+$/.test(t)))) {
+    return mathAnswer;
+  }
+
+  // 2. Date / time questions
+  if (/\b(what time|current time|what day|today's date|date today)\b/.test(t)) {
+    const now = new Date();
+    const dateStr = now.toLocaleDateString(undefined, {
+      weekday: "long",
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+    });
+    const timeStr = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    return `It is currently **${timeStr}** on **${dateStr}**.`;
+  }
 
   const openTasks = context?.tasks?.filter((x) => !x.completed) ?? [];
   const completedTasks = context?.tasks?.filter((x) => x.completed) ?? [];
   const goals = context?.goals ?? [];
   const habits = context?.habits ?? [];
   const pendingHabits = habits.filter((h) => !h.checked);
-  const topGoal = goals[0];
   const energy = context?.energy;
   const sleep = context?.sleep;
   const savings = context?.savings;
 
-  if (/^(hi|hello|hey|good morning|good afternoon|good evening|yo)\b/.test(t)) {
-    const statusParts: string[] = [];
-    if (typeof energy === "number") statusParts.push(`energy at **${energy}%**`);
-    if (openTasks.length) statusParts.push(`**${openTasks.length}** open task${openTasks.length === 1 ? "" : "s"}`);
-    if (pendingHabits.length) statusParts.push(`**${pendingHabits.length}** habit${pendingHabits.length === 1 ? "" : "s"} left today`);
-    const snapshot = statusParts.length ? ` Right now I see ${statusParts.join(", ")}.` : "";
-    return `Good to see you.${snapshot}\n\nWhat would you like to focus on — planning today's top priority, reviewing your goals, optimizing a study block, or checking in on your finances?`;
+  // 3. Greetings
+  if (/^(hi|hello|hey|good morning|good afternoon|good evening|yo|sup)\b/.test(t)) {
+    return `Hello. How can I help you today? You can ask me about your schedule, goals, finances, writing, coding, math, or any general question.`;
   }
 
-  if (
-    t.includes("plan") ||
-    t.includes("today") ||
-    t.includes("schedule") ||
-    t.includes("next") ||
-    t.includes("should i do")
-  ) {
-    const lines: string[] = ["Here is a practical plan based on your current snapshot:"];
-    if (openTasks.length > 0) {
-      lines.push(`1. **Start with:** *${openTasks[0].title}* (25–45 min focused sprint, notifications off).`);
-    } else if (topGoal) {
-      lines.push(`1. **Advance your goal:** *${topGoal.title}* (${topGoal.progress}% done) — push it forward by one concrete milestone.`);
-    }
-    if (pendingHabits.length > 0) {
-      lines.push(`2. **Protect your streak:** Check off *${pendingHabits[0].title}* (current streak: ${pendingHabits[0].streak} days).`);
-    }
-    if (typeof energy === "number" && energy < 55) {
-      lines.push(`3. **Pace your energy (${energy}%):** Keep deep work short and schedule a 10–15 minute walk or recovery break.`);
-    } else {
-      lines.push(`3. **Energy window (${energy ?? 80}%):** Use your peak alertness now for learning or hard problem-solving before switching to lighter admin.`);
-    }
-    return lines.join("\n");
+  // 4. Thanks / closing
+  if (/^(thanks|thank you|thx|got it|great)\b/.test(t)) {
+    return `Glad to help. Let me know if anything else comes up.`;
   }
 
-  if (
-    t.includes("study") ||
-    t.includes("learn") ||
-    t.includes("typescript") ||
-    t.includes("react") ||
-    t.includes("code") ||
-    t.includes("coding") ||
-    t.includes("skill")
-  ) {
-    const focusNote =
-      typeof energy === "number" && energy >= 75
-        ? `With your energy at **${energy}%**, this is a strong window for deep technical work.`
-        : typeof energy === "number"
-          ? `At **${energy}%** energy, keep the session tight and hands-on rather than passive reading.`
-          : "";
-    return `Here is a focused approach that builds retention quickly:\n\n1. **30 min active building** — solve one real problem or write a small feature without copying snippets.\n2. **10 min deliberate review** — note every mistake or concept you had to look up.\n3. **5 min spaced-repetition summary** — write 2–3 bullet takeaways in your own words.\n\n${focusNote}`.trim();
-  }
-
-  if (t.includes("task") || t.includes("productivity") || t.includes("productive") || t.includes("focus")) {
-    const taskList = openTasks.length
-      ? `\n\nYour open tasks right now:\n${openTasks.slice(0, 4).map((x) => `- ${x.title}`).join("\n")}`
-      : completedTasks.length
-        ? `\n\nYou have already completed all **${completedTasks.length}** tasks today.`
-        : "";
-    return `To regain momentum, pick **one** task you have been avoiding and commit to a single 25-minute block with only one tab open.${taskList}\n\nMomentum usually follows action — start small and let completion carry you forward.`;
-  }
-
-  if (t.includes("goal") || t.includes("roadmap") || t.includes("future")) {
-    const goalSummary = goals.length
-      ? goals.map((g) => `- **${g.title}** — ${g.progress}%`).join("\n")
-      : "- No goals added yet.";
-    const lowest = goals.length
-      ? [...goals].sort((a, b) => a.progress - b.progress)[0]
-      : null;
-    const tip = lowest
-      ? `\n\n**Highest leverage move:** *${lowest.title}* is currently at ${lowest.progress}%. Breaking it into 3 small weekly deliverables will move your Future Score fastest.`
-      : "";
-    return `Here is where your goals stand:\n${goalSummary}${tip}`;
-  }
-
-  if (t.includes("habit") || t.includes("routine") || t.includes("streak")) {
-    const topStreak = habits.length ? Math.max(...habits.map((h) => h.streak)) : 0;
-    const pendingLine = pendingHabits.length
-      ? `Remaining today: ${pendingHabits.map((h) => `**${h.title}**`).join(", ")}.`
-      : habits.length
-        ? "All tracked habits are checked off for today."
-        : "";
-    return `Consistency outperforms intensity. Anchor each habit to an existing daily cue (e.g., right after coffee or right after work) and define a **2-minute minimum version** for low-energy days.\n\nTop current streak: **${topStreak} days**. ${pendingLine}`.trim();
-  }
-
-  if (t.includes("fitness") || t.includes("exercise") || t.includes("workout") || t.includes("energy") || t.includes("sleep") || t.includes("tired")) {
-    const metricsLine =
-      typeof energy === "number" || typeof sleep === "number"
-        ? `Current readiness: **${energy ?? "—"}% energy** · **${sleep ?? "—"}h sleep**.`
-        : "";
-    if (typeof sleep === "number" && sleep < 6.5) {
-      return `${metricsLine}\n\nWith under 6.5 hours of sleep, prioritize **recovery over intensity** today:\n- 20–30 min brisk walk or mobility flow\n- Hydration + morning daylight\n- Protect tonight's wind-down window so tomorrow's focus rebounds.`;
-    }
-    return `${metricsLine}\n\nA balanced session today looks like:\n- **5 min** dynamic warm-up\n- **20–30 min** strength or moderate cardio (RPE 7/10)\n- **5 min** cooldown & log it in **Fitness** to update your bio-energy score.\n\nShort, consistent movement sharply improves afternoon focus and retention.`.trim();
-  }
-
-  if (t.includes("finance") || t.includes("money") || t.includes("budget") || t.includes("saving") || t.includes("expense") || t.includes("runway")) {
-    const savingsText =
-      typeof savings === "number" ? `Your tracked savings balance is **$${savings.toLocaleString()}**. ` : "";
-    return `${savingsText}Three high-impact habits to strengthen your financial runway:\n\n1. **Audit recurring costs** — cancel or downgrade any subscription unused in the last 30 days.\n2. **Apply a 48-hour rule** on non-essential purchases to cut impulse spending.\n3. **Automate savings first** — treat your emergency cushion like a fixed bill.\n\nLog every expense in the **Finances** tab so your runway projection stays accurate.`;
-  }
-
+  // 5. Daily status summary
   if (t.includes("summary") || t.includes("status") || t.includes("report") || t.includes("how am i doing")) {
-    const parts: string[] = ["Here is your live Digital Twin briefing:"];
+    const parts: string[] = ["Here is your current overview:"];
     if (goals.length) {
       const avg = Math.round(goals.reduce((s, g) => s + g.progress, 0) / goals.length);
       parts.push(`- **Goals:** ${goals.length} active (${avg}% average progress)`);
     }
     if (context?.tasks?.length) {
-      parts.push(`- **Tasks:** ${completedTasks.length}/${context.tasks.length} completed`);
+      parts.push(`- **Tasks:** ${completedTasks.length} of ${context.tasks.length} completed`);
     }
     if (habits.length) {
-      parts.push(`- **Habits:** ${habits.length - pendingHabits.length}/${habits.length} done today`);
+      parts.push(`- **Habits:** ${habits.length - pendingHabits.length} of ${habits.length} done today`);
     }
     if (typeof energy === "number") {
-      parts.push(`- **Bio-Energy:** ${energy}% (${sleep ?? "—"}h sleep)`);
+      parts.push(`- **Energy:** ${energy}% (${sleep ?? "—"}h sleep)`);
     }
     if (typeof savings === "number") {
       parts.push(`- **Savings:** $${savings.toLocaleString()}`);
     }
-    parts.push("\nTell me which area you want to optimize next and I will lay out concrete steps.");
     return parts.join("\n");
   }
 
-  return `I'm currently running in **local assistant mode**, so I can give tailored guidance directly from your Digital Twin data — try asking:\n\n- *"Give me a summary of how I'm doing today"*\n- *"Plan my next focus block"*\n- *"Which goal needs attention most?"*\n- *"How should I optimize my energy and workouts?"*\n- *"Review my savings and financial habits"*\n\nFor open-ended answers on any topic, connect the live Gemini backend service and click **Refresh**.`;
+  // 6. Planning / next step
+  if (t.includes("plan") || t.includes("today") || t.includes("schedule") || t.includes("next") || t.includes("should i do")) {
+    const lines: string[] = ["A focused plan for your next block:"];
+    if (openTasks.length > 0) {
+      lines.push(`1. **Top task:** ${openTasks[0].title} (25–45 minutes, single tab).`);
+    } else if (goals.length > 0) {
+      lines.push(`1. **Move a goal forward:** ${goals[0].title} (${goals[0].progress}% complete).`);
+    }
+    if (pendingHabits.length > 0) {
+      lines.push(`2. **Habit check-in:** Complete *${pendingHabits[0].title}* (${pendingHabits[0].streak}-day streak).`);
+    }
+    if (typeof energy === "number" && energy < 55) {
+      lines.push(`3. **Energy management:** At ${energy}%, take a short break or walk after this block.`);
+    } else {
+      lines.push(`3. **Use peak focus:** Handle demanding thinking work before checking messages.`);
+    }
+    return lines.join("\n");
+  }
+
+  // 7. Writing / email / communication
+  if (t.includes("email") || t.includes("write") || t.includes("draft") || t.includes("message") || t.includes("essay")) {
+    return `Here is a clean structure you can use right away:\n\n- **Subject / Opening:** State the purpose in one clear line.\n- **Context:** 1–2 sentences giving the essential background.\n- **Ask / Next step:** One specific action and a realistic deadline.\n- **Sign-off:** Short and courteous.\n\nIf you share the topic and tone, you can refine the draft once live AI is connected.`;
+  }
+
+  // 8. Career / interview / resume
+  if (t.includes("interview") || t.includes("resume") || t.includes("cv") || t.includes("career") || t.includes("job")) {
+    return `Three high-leverage fundamentals for career growth and interviews:\n\n1. **Quantify outcomes:** Replace duties with measurable results (e.g., *reduced load time by 35%*).\n2. **Use the STAR method:** Structure interview stories around **Situation, Task, Action, Result**.\n3. **Show proof of work:** Keep 2–3 focused projects or case studies you can walk through clearly.`;
+  }
+
+  // 9. Decision-making
+  if (t.includes("decide") || t.includes("decision") || t.includes("choose") || t.includes("vs ") || t.includes("compare")) {
+    return `A simple framework for making a clear decision:\n\n1. **Reversibility:** If it is easy to undo, decide quickly and adjust.\n2. **10-10-10 check:** How will this look in 10 days, 10 months, and 10 years?\n3. **Opportunity cost:** Ask what you are saying *no* to if you pick each option.`;
+  }
+
+  // 10. Study / coding / learning
+  if (
+    t.includes("study") ||
+    t.includes("learn") ||
+    t.includes("typescript") ||
+    t.includes("react") ||
+    t.includes("javascript") ||
+    t.includes("python") ||
+    t.includes("code") ||
+    t.includes("coding") ||
+    t.includes("programming") ||
+    t.includes("skill")
+  ) {
+    return `An effective learning loop for technical topics:\n\n1. **30 min active practice** — build a small example from scratch instead of only reading.\n2. **10 min review** — write down what broke and why it worked once fixed.\n3. **5 min recall** — summarize the concept in 2–3 plain sentences from memory.`;
+  }
+
+  // 11. Tasks / productivity / focus
+  if (t.includes("task") || t.includes("productivity") || t.includes("productive") || t.includes("focus") || t.includes("procrastinat")) {
+    const taskList = openTasks.length
+      ? `\n\nOpen tasks:\n${openTasks.slice(0, 4).map((x) => `- ${x.title}`).join("\n")}`
+      : "";
+    return `Pick the single highest-impact item and work on it for **25 uninterrupted minutes**. Lower the friction to start — open only the file or tool required.${taskList}`;
+  }
+
+  // 12. Goals
+  if (t.includes("goal") || t.includes("roadmap") || t.includes("future")) {
+    const list = goals.length
+      ? `\n\nCurrent goals:\n${goals.map((g) => `- **${g.title}** — ${g.progress}%`).join("\n")}`
+      : "";
+    return `Effective goals pair a clear outcome with a weekly repeatable action. Focus on your lowest-progress milestone first to create balanced momentum.${list}`;
+  }
+
+  // 13. Habits
+  if (t.includes("habit") || t.includes("routine") || t.includes("streak")) {
+    const topStreak = habits.length ? Math.max(...habits.map((h) => h.streak)) : 0;
+    return `Pair a new habit with an existing daily cue, keep the minimum version under 2 minutes for busy days, and track consistency rather than perfection. Your longest current streak is **${topStreak} days**.`;
+  }
+
+  // 14. Fitness / health / energy / sleep
+  if (t.includes("fitness") || t.includes("exercise") || t.includes("workout") || t.includes("energy") || t.includes("sleep") || t.includes("tired") || t.includes("stress")) {
+    const state =
+      typeof energy === "number" || typeof sleep === "number"
+        ? `Current readings: **${energy ?? "—"}% energy**, **${sleep ?? "—"}h sleep**. `
+        : "";
+    if (typeof sleep === "number" && sleep < 6.5) {
+      return `${state}Prioritize recovery today: light walking or mobility, steady hydration, and an earlier wind-down tonight.`;
+    }
+    return `${state}A solid baseline session is a 5-minute warm-up, 20–30 minutes of strength or brisk cardio, and a short cooldown. Log it in **Fitness** to keep your energy score accurate.`;
+  }
+
+  // 15. Finances
+  if (t.includes("finance") || t.includes("money") || t.includes("budget") || t.includes("saving") || t.includes("expense") || t.includes("runway")) {
+    const savingsText =
+      typeof savings === "number" ? `Tracked savings: **$${savings.toLocaleString()}**. ` : "";
+    return `${savingsText}To protect your runway, audit recurring subscriptions monthly, wait 48 hours on non-essential purchases, and automate savings before discretionary spending.`;
+  }
+
+  // 16. Honest concise response for arbitrary open-ended questions when live AI isn't connected
+  return `I'm currently running in **local mode** (live AI isn't connected right now), so I can immediately help with your **FutureSync data** (daily plan, status summary, goals, tasks, habits, energy, finances), **basic math**, **current date/time**, and structured guidance on study, writing, career, and decisions.\n\nFor open-ended answers on *any* topic — like deeper explanations, custom code, or research — connect the live AI backend and click **Refresh**.`;
 }

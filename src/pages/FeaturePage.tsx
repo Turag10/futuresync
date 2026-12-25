@@ -22,7 +22,6 @@ import {
   RotateCcw,
   Send,
   Sparkles,
-  Terminal,
   Trash2,
   UserRound,
   Volume2,
@@ -981,9 +980,8 @@ function AIPage() {
     {
       id: "init-1",
       role: "ai",
-      content:
-        "Welcome back. I'm your **FutureSync AI** assistant — connected to your goals, tasks, habits, bio-energy, study progress, and finances.\n\nAsk for a daily plan, a status briefing, a study strategy, or any question on your mind.",
-      timestamp: "Just now",
+      content: "Hi — I'm your FutureSync AI Companion. Ask me anything, or let's plan your day.",
+      timestamp: "Now",
     },
   ]);
   const [input, setInput] = useState("");
@@ -1121,104 +1119,67 @@ function AIPage() {
   };
 
   const quickPrompts = [
-    "Give me a summary of how I'm doing today",
+    "Summarize how I'm doing today",
     "Plan my next focus block",
-    "Which goal needs attention most?",
-    "How should I train with my current energy?",
-    "How can I improve my financial runway?",
+    "Which goal needs attention?",
+    "Review my finances",
   ];
 
   return (
-    <>
-      <FeatureHeader
-        icon={<Brain />}
-        title="AI Assistant"
-        desc="Your personal strategist synced across goals, tasks, study, energy, habits, and finances."
-      />
-
-      {/* Live AI Connection Status Bar */}
-      <div className="ai-status-banner">
-        <div className="ai-status-left">
-          <span className={`status-dot ${backendHealth.aiConnected ? "connected" : "demo"}`} />
-          <span>
-            {backendHealth.aiConnected ? (
-              <strong>
-                Live AI Connected · {backendHealth.model || "Gemini 2.0 Flash"}
-              </strong>
-            ) : (
-              <span>
-                <strong>Local Assistant Active</strong> · Context-aware mode using your live Digital Twin data
-              </span>
-            )}
-          </span>
+    <div className="simple-ai-page">
+      {/* Clean, Minimal Header */}
+      <div className="simple-ai-header">
+        <div className="simple-ai-title">
+          <div className="simple-ai-icon">
+            <Brain size={19} />
+          </div>
+          <div>
+            <h1>AI Companion</h1>
+            <span className="simple-ai-status">
+              <i className={`status-dot ${backendHealth.aiConnected ? "connected" : "demo"}`} />
+              {backendHealth.aiConnected
+                ? `Live · ${backendHealth.model || "Gemini"}`
+                : "Local mode"}
+            </span>
+          </div>
         </div>
 
-        <button
-          className="api-key-btn"
-          onClick={refreshHealth}
-          disabled={checkingHealth}
-        >
-          <Sparkles size={14} />
-          {checkingHealth ? "Checking..." : "Refresh Status"}
-        </button>
+        <div className="simple-ai-header-actions">
+          <button
+            type="button"
+            className="simple-icon-btn"
+            onClick={refreshHealth}
+            disabled={checkingHealth}
+            title="Check live AI connection"
+          >
+            <Sparkles size={14} />
+            <span>{checkingHealth ? "Checking..." : "Refresh"}</span>
+          </button>
+          <button
+            type="button"
+            className="simple-icon-btn"
+            onClick={handleClearChat}
+            title="Start a new chat"
+          >
+            <RotateCcw size={14} />
+            <span>New chat</span>
+          </button>
+        </div>
       </div>
 
-      {/* Chat Panel */}
-      <section className="panel ai-feature-panel cyber-deck">
-        <div className="cyber-deck-header">
-          <div className="deck-title-group">
-            <div className="terminal-dots">
-              <span className="dot red" />
-              <span className="dot yellow" />
-              <span className="dot green" />
-            </div>
-            <div className="deck-badge">
-              <Terminal size={13} />
-              <span>FUTURESYNC AI WORKSPACE</span>
-            </div>
-          </div>
-          <div className="deck-controls">
-            <span className="model-chip">
-              {backendHealth.aiConnected
-                ? `● ${(backendHealth.model || "GEMINI-2.0-FLASH").toUpperCase()}`
-                : "● LOCAL TWIN MODE"}
-            </span>
-            <button
-              className="deck-tool-btn"
-              onClick={handleClearChat}
-              title="Clear conversation"
-            >
-              <RotateCcw size={12} />
-              <span>Clear</span>
-            </button>
-          </div>
-        </div>
-
-        <div className="chat-thread-container">
+      {/* Minimal Professional Chat Surface */}
+      <section className="simple-ai-shell">
+        <div className="simple-chat-scroll">
           {messages.map((msg) => (
-            <div key={msg.id} className={`chat-message-row ${msg.role}`}>
-              <div className="message-avatar">
-                {msg.role === "ai" ? (
-                  <div className="ai-avatar-glow">
-                    <Bot size={18} />
-                    <span className="ai-online-ping" />
-                  </div>
-                ) : (
-                  <div className="user-avatar-glow">
-                    <UserRound size={17} />
-                  </div>
-                )}
-              </div>
-
-              <div className="message-bubble">
-                <div className="message-header-bar">
-                  <span className="message-sender">
-                    {msg.role === "ai" ? "FutureSync AI" : "You"}
-                  </span>
-                  <span className="message-time">{msg.timestamp}</span>
+            <div key={msg.id} className={`simple-msg-row ${msg.role}`}>
+              {msg.role === "ai" && (
+                <div className="simple-avatar ai" aria-hidden="true">
+                  <Bot size={15} />
                 </div>
+              )}
 
-                <div className="message-body">
+              <div className={`simple-msg-bubble ${msg.role}`}>
+                <div className="simple-msg-content">
                   {msg.role === "ai" ? (
                     <FormattedMessage content={msg.content} />
                   ) : (
@@ -1227,69 +1188,47 @@ function AIPage() {
                 </div>
 
                 {msg.role === "ai" && (
-                  <div className="message-actions-toolbar">
+                  <div className="simple-msg-meta">
+                    <span className="simple-msg-time">{msg.timestamp}</span>
                     <button
-                      className="msg-action-btn"
+                      type="button"
+                      className="simple-meta-btn"
                       onClick={() => handleCopyMessage(msg.id, msg.content)}
-                      title="Copy response"
+                      title="Copy"
                     >
-                      {copiedId === msg.id ? (
-                        <>
-                          <Check size={12} color="#10b981" />
-                          <span style={{ color: "#10b981" }}>Copied</span>
-                        </>
-                      ) : (
-                        <>
-                          <Copy size={12} />
-                          <span>Copy</span>
-                        </>
-                      )}
+                      {copiedId === msg.id ? <Check size={12} /> : <Copy size={12} />}
+                      <span>{copiedId === msg.id ? "Copied" : "Copy"}</span>
                     </button>
-
                     <button
-                      className={`msg-action-btn ${speakingId === msg.id ? "speaking" : ""}`}
+                      type="button"
+                      className={`simple-meta-btn ${speakingId === msg.id ? "active" : ""}`}
                       onClick={() => handleSpeak(msg.id, msg.content)}
-                      title={speakingId === msg.id ? "Stop voice" : "Read aloud"}
+                      title={speakingId === msg.id ? "Stop" : "Listen"}
                     >
-                      {speakingId === msg.id ? (
-                        <>
-                          <VolumeX size={12} color="#ef4444" />
-                          <span style={{ color: "#ef4444" }}>Stop</span>
-                        </>
-                      ) : (
-                        <>
-                          <Volume2 size={12} />
-                          <span>Listen</span>
-                        </>
-                      )}
+                      {speakingId === msg.id ? <VolumeX size={12} /> : <Volume2 size={12} />}
+                      <span>{speakingId === msg.id ? "Stop" : "Listen"}</span>
                     </button>
                   </div>
                 )}
               </div>
+
+              {msg.role === "user" && (
+                <div className="simple-avatar user" aria-hidden="true">
+                  <UserRound size={14} />
+                </div>
+              )}
             </div>
           ))}
 
           {loading && (
-            <div className="chat-message-row ai">
-              <div className="message-avatar">
-                <div className="ai-avatar-glow">
-                  <Bot size={18} />
-                  <span className="ai-online-ping" />
-                </div>
+            <div className="simple-msg-row ai">
+              <div className="simple-avatar ai" aria-hidden="true">
+                <Bot size={15} />
               </div>
-              <div className="message-bubble ai thinking">
-                <div className="neural-wave">
-                  <span />
-                  <span />
-                  <span />
-                  <span />
-                  <span />
-                </div>
-                <span>
-                  {backendHealth.aiConnected
-                    ? "Thinking with live AI..."
-                    : "Analyzing your Digital Twin..."}
-                </span>
+              <div className="simple-msg-bubble ai simple-thinking">
+                <span className="dot-pulse" />
+                <span className="dot-pulse" />
+                <span className="dot-pulse" />
               </div>
             </div>
           )}
@@ -1297,53 +1236,54 @@ function AIPage() {
           <div ref={chatBottomRef} />
         </div>
 
-        {/* Input Bar with Voice Input */}
-        <div className="ai-input-dock">
-          <input
-            type="text"
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={handleKeyDown}
-            placeholder="Ask anything... (coding, system design, study, fitness, finance, science)"
-            disabled={loading}
-          />
+        {/* Clean Composer */}
+        <div className="simple-composer-wrap">
+          {messages.length <= 1 && (
+            <div className="simple-suggestions">
+              {quickPrompts.map((prompt, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  className="simple-suggestion-chip"
+                  onClick={() => handleSend(prompt)}
+                  disabled={loading}
+                >
+                  {prompt}
+                </button>
+              ))}
+            </div>
+          )}
 
-          <VoiceInput
-            onTranscript={(transcript) => {
-              setInput(transcript);
-              handleSend(transcript);
-            }}
-          />
-
-          <button
-            className="gradient-btn send-action-btn"
-            onClick={() => handleSend()}
-            disabled={loading || !input.trim()}
-          >
-            <Send size={15} />
-            <span>Send</span>
-          </button>
-        </div>
-
-        {/* Quick Suggestion Pills */}
-        <div className="ai-quick-actions">
-          {quickPrompts.map((prompt, i) => (
-            <button
-              key={i}
-              className="quick-hologram-pill"
-              onClick={() => {
-                setInput(prompt);
-                handleSend(prompt);
-              }}
+          <div className="simple-composer">
+            <input
+              type="text"
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={handleKeyDown}
+              placeholder="Ask anything..."
               disabled={loading}
+            />
+
+            <VoiceInput
+              onTranscript={(transcript) => {
+                setInput(transcript);
+                handleSend(transcript);
+              }}
+            />
+
+            <button
+              type="button"
+              className="simple-send-btn"
+              onClick={() => handleSend()}
+              disabled={loading || !input.trim()}
+              aria-label="Send message"
             >
-              <Sparkles size={12} className="pill-sparkle" />
-              <span>{prompt}</span>
+              <Send size={15} />
             </button>
-          ))}
+          </div>
         </div>
       </section>
-    </>
+    </div>
   );
 }
 /* =====================================================
