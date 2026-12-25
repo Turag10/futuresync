@@ -1,7 +1,5 @@
-const BACKEND_URL = (import.meta.env.VITE_API_URL || "http://localhost:3001").replace(
-  /\/+$/,
-  ""
-);
+const configuredApiUrl = (import.meta.env.VITE_API_URL || "").trim().replace(/\/+$/, "");
+const BACKEND_URL = configuredApiUrl || (import.meta.env.DEV ? "http://localhost:3001" : "");
 
 export interface TwinContext {
   goals?: { title: string; progress: number }[];
