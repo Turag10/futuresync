@@ -14,7 +14,6 @@ import DashboardShell from "../components/DashboardShell";
 import NextActionPredictor from "../components/NextActionPredictor";
 import ProductivityChart from "../components/ProductivityChart";
 import LiveTimeline from "../components/LiveTimeline";
-import ActivityCalendar from "../components/ActivityCalendar";
 import { useTwin } from "../context/TwinContext";
 
 type Props = { user: User; onLogout: () => void };
@@ -143,12 +142,12 @@ export default function Dashboard({ user, onLogout }: Props) {
             <p><strong>Synergy Insight:</strong> {metrics.synergyHeadline}</p>
             <p>{metrics.synergyDetail}</p>
           </div>
-          <Link to="/ai" className="ghost-btn">View Suggestions <ArrowUpRight size={16}/></Link>
+          <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+            <Link to="/ai" className="ghost-btn">View Suggestions <ArrowUpRight size={16}/></Link>
+            <Link to="/calendar" className="ghost-btn">Activity Calendar <ArrowUpRight size={16}/></Link>
+          </div>
         </section>
       </div>
-
-      {/* Ongoing-Month Daily Activity Calendar */}
-      <ActivityCalendar />
     </DashboardShell>
   );
 }

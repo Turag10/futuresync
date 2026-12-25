@@ -7,6 +7,7 @@ import {
   BookOpen,
   Bot,
   Brain,
+  CalendarDays,
   Check,
   CheckCircle,
   CheckSquare,
@@ -34,6 +35,7 @@ import type { User } from "../App";
 import DashboardShell from "../components/DashboardShell";
 import VoiceInput from "../components/VoiceInput";
 import FormattedMessage from "../components/FormattedMessage";
+import ActivityCalendar from "../components/ActivityCalendar";
 import { useTwin } from "../context/TwinContext";
 import { chatWithAI, checkBackendHealth, type BackendHealth, type ChatMessage } from "../lib/api";
 
@@ -86,6 +88,12 @@ const data: Record<
     icon: <Flame />,
   },
 
+  calendar: {
+    title: "Activity Calendar",
+    desc: "Real-life monthly calendar tracking your daily consistency from real actions.",
+    icon: <CalendarDays />,
+  },
+
   analytics: {
     title: "Analytics",
     desc: "Understand your consistency and see how your progress changes.",
@@ -118,6 +126,7 @@ export default function FeaturePage({ user, onLogout }: Props) {
         {key === "fitness" && <FitnessPage />}
         {key === "finances" && <FinancesPage />}
         {key === "habits" && <HabitsPage />}
+        {key === "calendar" && <ActivityCalendar />}
         {key === "analytics" && <AnalyticsPage />}
         {key === "simulator" && <SimulatorPage />}
         {key === "ai" && <AIPage />}

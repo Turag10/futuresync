@@ -138,15 +138,15 @@ button { cursor: pointer; }
   display: flex; flex-direction: column; background: linear-gradient(180deg, #061426, #050f1e);
   border-right: 1px solid #142e4c;
 }
-.sidebar-brand { height: 61px; padding: 0 18px; display: flex; align-items: center; border-bottom: 1px solid #142b47; }
+.sidebar-brand { height: 61px; flex-shrink: 0; padding: 0 18px; display: flex; align-items: center; border-bottom: 1px solid #142b47; }
 .sidebar-brand .brand { width: 105px; height: 29px; }
-.side-nav { padding: 15px 9px; }
-.side-link { height: 36px; margin: 3px 0; padding: 0 12px; display: flex; align-items: center; gap: 12px; color: #9eacc0; border-radius: 7px; font-size: 10px; }
-.side-link svg { width: 16px; height: 16px; stroke: #9eb1ca; }
+.side-nav { padding: 12px 9px; flex: 1; min-height: 0; overflow-y: auto; }
+.side-link { height: 34px; margin: 2px 0; padding: 0 12px; display: flex; align-items: center; gap: 12px; color: #9eacc0; border-radius: 7px; font-size: 10px; }
+.side-link svg { width: 16px; height: 16px; stroke: #9eb1ca; flex-shrink: 0; }
 .side-link:hover { background: #0b1e35; color: #fff; }
 .side-link.active { background: linear-gradient(90deg, #12427a, #12345e); color: #fff; box-shadow: inset 0 0 0 1px #1e5c99; }
 .side-link.active svg { stroke: #60d3ff; }
-.sidebar-quote { margin-top: auto; margin-bottom: 38px; padding: 0 20px; display: flex; gap: 10px; color: #8191aa; font-size: 8px; line-height: 1.55; }
+.sidebar-quote { flex-shrink: 0; margin-top: 8px; margin-bottom: 18px; padding: 0 20px; display: flex; gap: 10px; color: #8191aa; font-size: 8px; line-height: 1.55; }
 .sidebar-quote span { width: 1px; background: #48a9ff; display: block; }
 .sidebar-quote p { margin: 0; }
 .main-area { min-width: 0; flex: 1; margin-left: 184px; }
@@ -2916,5 +2916,701 @@ a.stat-card:hover {
   }
   .cal-summary-strip {
     grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+/* ═══════════════════════════════════════════════════
+   Real-Life 3D Spiral Flip Calendar Page
+═══════════════════════════════════════════════════ */
+.real-cal-page {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.desk-cal-stage {
+  perspective: 1400px;
+}
+
+.desk-cal-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(275px, 1fr);
+  gap: 22px;
+  align-items: start;
+}
+
+.desk-cal-wrapper {
+  position: relative;
+  padding-top: 22px;
+  transform-style: preserve-3d;
+}
+
+.desk-cal-backplate {
+  position: absolute;
+  inset: 28px 6px -6px 6px;
+  border-radius: 0 0 14px 14px;
+  background: #0a172b;
+  border: 1px solid #1b365a;
+  z-index: 0;
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.42);
+}
+
+.desk-cal-backplate.second {
+  inset: 34px 12px -12px 12px;
+  background: #081224;
+  opacity: 0.72;
+}
+
+.cal-binding-bar {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  justify-content: space-evenly;
+  align-items: flex-end;
+  height: 26px;
+  margin-bottom: -10px;
+  padding: 0 22px;
+  pointer-events: none;
+}
+
+.spiral-ring-group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.spiral-loop {
+  width: 11px;
+  height: 22px;
+  border: 3px solid #9bb0cc;
+  border-bottom: 0;
+  border-radius: 10px 10px 0 0;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.3), transparent);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+}
+
+.spiral-hole {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #030914;
+  border: 1px solid #354e73;
+  margin-top: -3px;
+}
+
+/* 3D Page Turning Animation */
+@keyframes calendarPageTurn {
+  0% {
+    opacity: 0.35;
+    transform: rotateX(-72deg) translateY(-10px);
+    box-shadow: 0 40px 60px rgba(0, 0, 0, 0.65);
+  }
+  55% {
+    opacity: 1;
+    transform: rotateX(10deg) translateY(0);
+    box-shadow: 0 18px 34px rgba(0, 0, 0, 0.5);
+  }
+  80% {
+    transform: rotateX(-4deg);
+  }
+  100% {
+    opacity: 1;
+    transform: rotateX(0deg);
+    box-shadow: 0 22px 46px rgba(0, 0, 0, 0.52);
+  }
+}
+
+.desk-cal-sheet {
+  position: relative;
+  z-index: 2;
+  background: linear-gradient(180deg, #0b1930 0%, #071222 100%);
+  border: 1px solid #244472;
+  border-radius: 6px 6px 14px 14px;
+  overflow: hidden;
+  transform-origin: top center;
+  backface-visibility: hidden;
+}
+
+.page-turn-enter {
+  animation: calendarPageTurn 0.85s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.desk-cal-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 20px 22px 16px;
+  background: linear-gradient(110deg, #163b72 0%, #3a2b86 58%, #0f4c64 100%);
+  border-bottom: 2px solid #25b8ff66;
+}
+
+.desk-cal-month-group {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.05;
+}
+
+.desk-cal-year {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 3px;
+  color: #a8d9ff;
+}
+
+.desk-cal-month {
+  margin: 4px 0 0;
+  font-size: clamp(22px, 2.8vw, 30px);
+  font-weight: 800;
+  letter-spacing: -0.5px;
+  text-transform: uppercase;
+  color: #fff;
+}
+
+.desk-cal-banner-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.real-data-badge {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  color: #2de6b5;
+  background: rgba(4, 24, 34, 0.55);
+  border: 1px solid rgba(45, 230, 181, 0.45);
+}
+
+.desk-cal-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  background: #081529;
+  border-bottom: 1px solid #1d375c;
+  text-align: center;
+  padding: 9px 10px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: #8ba3c7;
+}
+
+.desk-cal-weekdays .weekend {
+  color: #6bc6ff;
+}
+
+.desk-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  background: #173053;
+  gap: 1px;
+}
+
+.desk-cal-cell {
+  min-height: 76px;
+  padding: 8px;
+  border: 0;
+  background: #071324;
+  color: #e6f0ff;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: stretch;
+  text-align: left;
+  position: relative;
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+
+.desk-cal-cell.empty {
+  background: #050d1a;
+  pointer-events: none;
+}
+
+.desk-cal-cell:not(.empty):hover {
+  background: #0f2442;
+  z-index: 2;
+}
+
+.desk-cal-cell.high {
+  background: linear-gradient(155deg, rgba(45, 230, 181, 0.2), rgba(7, 25, 42, 0.95));
+}
+
+.desk-cal-cell.moderate {
+  background: linear-gradient(155deg, rgba(77, 159, 255, 0.2), rgba(14, 21, 48, 0.95));
+}
+
+.desk-cal-cell.inactive {
+  background: #071324;
+  color: #9cb0cd;
+}
+
+.desk-cal-cell.future {
+  background: #050f1e;
+  color: #465d7f;
+}
+
+.desk-cal-cell.today {
+  box-shadow: inset 0 0 0 2px #25b8ff;
+}
+
+.desk-cal-cell.selected {
+  box-shadow: inset 0 0 0 2px #fff;
+  z-index: 3;
+}
+
+.desk-cell-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+}
+
+.desk-day-num {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.desk-today-tag {
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  padding: 2px 4px;
+  border-radius: 3px;
+  color: #031320;
+  background: #25b8ff;
+}
+
+.desk-cell-bottom {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.desk-stamp-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.desk-stamp-dot.high {
+  background: #2de6b5;
+  box-shadow: 0 0 8px rgba(45, 230, 181, 0.7);
+}
+
+.desk-stamp-dot.moderate {
+  background: #4d9fff;
+  box-shadow: 0 0 8px rgba(77, 159, 255, 0.65);
+}
+
+.desk-stamp-dot.inactive {
+  background: #4a5d7c;
+}
+
+.desk-cell-score {
+  font-size: 11px;
+  font-weight: 700;
+  opacity: 0.9;
+}
+
+.desk-cell-empty-dot {
+  font-size: 11px;
+  color: #3f5578;
+}
+
+.desk-cal-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px 16px;
+  background: #061121;
+  border-top: 1px solid #193255;
+}
+
+.desk-flip-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #9ecfff;
+  background: #0d2341;
+  border: 1px solid #264d82;
+  border-radius: 7px;
+  padding: 5px 10px;
+}
+
+.desk-flip-btn:hover {
+  border-color: #25b8ff;
+  background: #133159;
+}
+
+/* Desk Note Inspector Card */
+.desk-note-card {
+  position: relative;
+  margin-top: 22px;
+  background: linear-gradient(165deg, #0b1930 0%, #061020 100%);
+  border: 1px solid #244472;
+  border-radius: 14px;
+  padding: 20px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  box-shadow: 0 18px 36px rgba(0, 0, 0, 0.42);
+}
+
+.desk-note-pin {
+  position: absolute;
+  top: -7px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #7de4ff, #1d7ed6 65%, #0c3563);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.55);
+}
+
+@media (max-width: 980px) {
+  .desk-cal-layout {
+    grid-template-columns: 1fr;
+  }
+  .desk-cal-cell {
+    min-height: 60px;
+    padding: 6px;
+  }
+}
+
+/* ═══════════════════════════════════════════════════
+   Realistic Paper-Curl Page Turn + Predictions + Finance
+═══════════════════════════════════════════════════ */
+.cal-connected-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.conn-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: #a9bedd;
+  padding: 6px 11px;
+  border-radius: 999px;
+  background: #08162b;
+  border: 1px solid #1b3860;
+}
+
+.conn-pill strong {
+  color: #f3f7ff;
+  font-weight: 700;
+}
+
+.conn-pill.xp {
+  border-color: rgba(45, 230, 181, 0.35);
+  color: #7eead0;
+}
+
+/* Realistic right-to-left paper peel / page turn */
+@keyframes realisticPaperTurn {
+  0% {
+    opacity: 0.28;
+    transform: perspective(1800px) rotateY(-58deg) rotateX(6deg) skewY(-2deg) scale(0.96);
+    transform-origin: left center;
+    box-shadow: 28px 34px 68px rgba(0, 0, 0, 0.78);
+  }
+  38% {
+    opacity: 0.92;
+    transform: perspective(1800px) rotateY(14deg) rotateX(-2deg) skewY(0.8deg) scale(1.01);
+    transform-origin: left center;
+    box-shadow: -14px 26px 50px rgba(0, 0, 0, 0.56);
+  }
+  68% {
+    opacity: 1;
+    transform: perspective(1800px) rotateY(-5deg) rotateX(1deg) scale(1);
+    transform-origin: left center;
+    box-shadow: 8px 20px 38px rgba(0, 0, 0, 0.48);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(1800px) rotateY(0deg) rotateX(0deg) scale(1);
+    transform-origin: left center;
+    box-shadow: 0 22px 46px rgba(0, 0, 0, 0.52);
+  }
+}
+
+@keyframes paperShadowSweep {
+  0% {
+    opacity: 0.75;
+    transform: translateX(100%) skewX(-16deg);
+  }
+  55% {
+    opacity: 0.45;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(-140%) skewX(-16deg);
+  }
+}
+
+.page-turn-realistic {
+  animation: realisticPaperTurn 0.98s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.paper-shadow-sweep {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(0, 0, 0, 0.42) 38%,
+    rgba(255, 255, 255, 0.16) 52%,
+    rgba(0, 0, 0, 0.25) 68%,
+    transparent 100%
+  );
+  animation: paperShadowSweep 0.98s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.swatch.predicted {
+  background: linear-gradient(135deg, #38bdf8, #a78bfa);
+  border: 1px dashed rgba(255, 255, 255, 0.5);
+}
+
+.desk-future-badges {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-items: flex-start;
+}
+
+.pred-tag {
+  font-size: 9px;
+  font-weight: 700;
+  padding: 1px 4px;
+  border-radius: 3px;
+  color: #7dd3fc;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px dashed rgba(56, 189, 248, 0.38);
+}
+
+.target-tag {
+  font-size: 9px;
+  font-weight: 700;
+  padding: 1px 4px;
+  border-radius: 3px;
+  color: #c4b5fd;
+  background: rgba(167, 139, 250, 0.18);
+  border: 1px solid rgba(167, 139, 250, 0.45);
+}
+
+/* Forecast inspector card */
+.cal-forecast-box {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.forecast-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 9px 11px;
+  border-radius: 9px;
+  background: rgba(56, 189, 248, 0.08);
+  border: 1px dashed rgba(56, 189, 248, 0.35);
+  font-size: 12px;
+  color: #9ec5ff;
+}
+
+.pred-val {
+  color: #38bdf8;
+  font-size: 14px;
+}
+
+.forecast-why {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: #95a9c8;
+}
+
+.desired-slider-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 11px;
+  border-radius: 10px;
+  background: #0a182d;
+  border: 1px solid rgba(167, 139, 250, 0.3);
+}
+
+.desired-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11.5px;
+  color: #c4b5fd;
+}
+
+.desired-head label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 600;
+}
+
+.desired-slider-block input[type="range"] {
+  width: 100%;
+  accent-color: #a78bfa;
+  cursor: pointer;
+}
+
+.desired-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.desired-hint {
+  font-size: 10.5px;
+  color: #8498b8;
+}
+
+/* Ongoing Month Finance & Upcoming Prediction */
+.cal-finance-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.cal-fin-card {
+  padding: 18px;
+  border: 1px solid #1b3a63;
+  background: linear-gradient(155deg, #08162c 0%, #06101f 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.cal-fin-card.forecast {
+  border-color: rgba(167, 139, 250, 0.38);
+  background: linear-gradient(155deg, #101531 0%, #061020 100%);
+}
+
+.cal-fin-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+}
+
+.fin-icon-badge {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  color: #38bdf8;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  flex-shrink: 0;
+}
+
+.fin-icon-badge.forecast {
+  color: #c4b5fd;
+  background: rgba(167, 139, 250, 0.15);
+  border-color: rgba(167, 139, 250, 0.35);
+}
+
+.cal-fin-head h3 {
+  margin: 0;
+  font-size: 14.5px;
+  color: #f3f7ff;
+}
+
+.cal-fin-head p {
+  margin: 3px 0 0;
+  font-size: 11px;
+  color: #8ea3c2;
+}
+
+.cal-fin-numbers {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.cal-fin-numbers > div {
+  background: #061020;
+  border: 1px solid #183256;
+  border-radius: 9px;
+  padding: 9px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.cal-fin-numbers span {
+  font-size: 10px;
+  color: #8498b8;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.cal-fin-numbers strong {
+  font-size: 15px;
+  color: #f4f8ff;
+}
+
+.cal-fin-numbers strong.cost { color: #7dd3fc; }
+.cal-fin-numbers strong.forecast-cost { color: #c4b5fd; }
+.cal-fin-numbers strong.good { color: #2de6b5; }
+.cal-fin-numbers strong.warn { color: #ff8e8e; }
+
+.cal-fin-bar-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 11px;
+  color: #93a7c5;
+}
+
+.cal-fin-bar-track {
+  height: 7px;
+  border-radius: 999px;
+  background: #132846;
+  overflow: hidden;
+}
+
+.cal-fin-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #25b8ff, #2de6b5);
+  transition: width 0.35s ease;
+}
+
+.cal-fin-bar-fill.warn {
+  background: linear-gradient(90deg, #f59e0b, #ef4444);
+}
+
+.cal-fin-forecast-note {
+  font-size: 11.5px;
+  color: #9aaed0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(167, 139, 250, 0.08);
+  border: 1px solid rgba(167, 139, 250, 0.22);
+}
+
+@media (max-width: 980px) {
+  .cal-finance-grid {
+    grid-template-columns: 1fr;
   }
 }

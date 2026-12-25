@@ -52,6 +52,7 @@ export type ExpenseRecord = {
   title: string;
   amount: number;
   category: string;
+  date?: string; // YYYY-MM-DD
 };
 
 export interface DailyActivityRecord {
@@ -156,84 +157,6 @@ function applyActivityDelta(
   };
 }
 
-function seedCurrentMonthActivity(): Record<string, DailyActivityRecord> {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = now.getMonth();
-  const todayDay = now.getDate();
-  const result: Record<string, DailyActivityRecord> = {};
-
-  for (let day = 1; day <= todayDay; day++) {
-    const key = getLocalDateKey(new Date(year, month, day));
-    if (day === todayDay) {
-      const todayBase = {
-        actions: 4,
-        xpEarned: 60,
-        tasksCompleted: 1,
-        habitsChecked: 1,
-        studyMinutes: 50,
-        workouts: 1,
-        goalsUpdated: 0,
-        expensesLogged: 1,
-      };
-      result[key] = {
-        date: key,
-        ...todayBase,
-        score: computeActivityScore(todayBase),
-        lastUpdated: now.toISOString(),
-      };
-      continue;
-    }
-
-    // Deterministic gentle pattern strictly for the ongoing month
-    const wave = (day * 7 + month * 3) % 10;
-    let base;
-    if (wave <= 1) {
-      base = {
-        actions: 0,
-        xpEarned: 0,
-        tasksCompleted: 0,
-        habitsChecked: 0,
-        studyMinutes: 0,
-        workouts: 0,
-        goalsUpdated: 0,
-        expensesLogged: 0,
-      };
-    } else if (wave <= 5) {
-      base = {
-        actions: 2 + (wave % 2),
-        xpEarned: 25 + (wave % 2) * 15,
-        tasksCompleted: 1,
-        habitsChecked: 1,
-        studyMinutes: wave % 2 === 0 ? 25 : 0,
-        workouts: 0,
-        goalsUpdated: wave === 4 ? 1 : 0,
-        expensesLogged: 0,
-      };
-    } else {
-      base = {
-        actions: 5 + (wave % 3),
-        xpEarned: 75 + (wave % 2) * 20,
-        tasksCompleted: 2,
-        habitsChecked: 2,
-        studyMinutes: 50 + (wave % 2) * 25,
-        workouts: 1,
-        goalsUpdated: 1,
-        expensesLogged: wave % 2 === 0 ? 1 : 0,
-      };
-    }
-
-    result[key] = {
-      date: key,
-      ...base,
-      score: computeActivityScore(base),
-      lastUpdated: new Date(year, month, day, 20, 0).toISOString(),
-    };
-  }
-
-  return result;
-}
-
 export interface TwinData {
   goals: GoalItem[];
   tasks: TaskItem[];
@@ -249,6 +172,7 @@ export interface TwinData {
   sprintsCompleted: number;
   xp: number;
   dailyActivity: Record<string, DailyActivityRecord>;
+  desiredScores: Record<string, number>;
 }
 
 const DEFAULT_TWIN_DATA: TwinData = {
@@ -325,7 +249,8 @@ const DEFAULT_TWIN_DATA: TwinData = {
   ],
   sprintsCompleted: 1,
   xp: 120,
-  dailyActivity: seedCurrentMonthActivity(),
+  dailyActivity: {},
+  desiredScores: {},
 };
 
 export interface TwinMetrics {
@@ -395,6 +320,7 @@ interface TwinContextValue {
     }>
   ) => void;
   resetDailyActivity: (dateKey: string) => void;
+  setDesiredScore: (dateKey: string, score: number | null) => void;
   // Reset
   resetTwinData: () => void;
 }
@@ -418,7 +344,7 @@ function isUuid(id: string): boolean {
 
 function getStorageKey(userEmail?: string | null) {
   const safe = (userEmail || "guest").toLowerCase().trim();
-  return `futuresync_twin_v2_${safe}`;
+  return `futuresync_twin_v3_${safe}`;
 }
 
 function loadCachedTwinData(storageKey: string): TwinData {
@@ -447,7 +373,11 @@ function loadCachedTwinData(storageKey: string): TwinData {
       dailyActivity:
         parsed.dailyActivity && typeof parsed.dailyActivity === "object"
           ? parsed.dailyActivity
-          : seedCurrentMonthActivity(),
+          : {},
+      desiredScores:
+        parsed.desiredScores && typeof parsed.desiredScores === "object"
+          ? parsed.desiredScores
+          : {},
     };
   } catch {
     return DEFAULT_TWIN_DATA;
@@ -815,9 +745,11 @@ export function TwinProvider({
       if (!clean) return;
       const id = makeId();
       const todayKey = getLocalDateKey();
+      const nextXp = dataRef.current.xp + 5;
       setData((prev) => ({
         ...prev,
         goals: [...prev.goals, { id, title: clean, progress: 0 }],
+        xp: nextXp,
         dailyActivity: applyActivityDelta(prev.dailyActivity, todayKey, {
           actions: 1,
           goalsUpdated: 1,
@@ -830,6 +762,7 @@ export function TwinProvider({
           client.from("goals").insert({ id, user_id: userId, title: clean, progress: 0 })
         );
       }
+      syncProfile({ xp: nextXp });
     },
     deleteGoal: (id) => {
       setData((prev) => ({
@@ -950,12 +883,16 @@ export function TwinProvider({
       if (!target) return;
       const nextChecked = !target.checked;
       const nextStreak = target.checked ? Math.max(0, target.streak - 1) : target.streak + 1;
+      const nextXp = nextChecked
+        ? dataRef.current.xp + 10
+        : Math.max(0, dataRef.current.xp - 10);
       const todayKey = getLocalDateKey();
       setData((prev) => ({
         ...prev,
         habits: prev.habits.map((h) =>
           h.id === id ? { ...h, checked: nextChecked, streak: nextStreak } : h
         ),
+        xp: nextXp,
         dailyActivity: applyActivityDelta(prev.dailyActivity, todayKey, {
           actions: nextChecked ? 1 : -1,
           habitsChecked: nextChecked ? 1 : -1,
@@ -971,6 +908,7 @@ export function TwinProvider({
             .eq("id", id)
         );
       }
+      syncProfile({ xp: nextXp });
     },
     deleteHabit: (id) => {
       setData((prev) => ({
@@ -1115,11 +1053,16 @@ export function TwinProvider({
       const id = makeId();
       const amt = Math.max(0, Number(amount));
       const nextSavings = Math.max(0, dataRef.current.savings - amt);
+      const nextXp = dataRef.current.xp + 5;
       const todayKey = getLocalDateKey();
       setData((prev) => ({
         ...prev,
-        expenses: [{ id, title: clean, amount: amt, category }, ...prev.expenses],
+        expenses: [
+          { id, title: clean, amount: amt, category, date: todayKey },
+          ...prev.expenses,
+        ],
         savings: nextSavings,
+        xp: nextXp,
         dailyActivity: applyActivityDelta(prev.dailyActivity, todayKey, {
           actions: 1,
           expensesLogged: 1,
@@ -1138,7 +1081,7 @@ export function TwinProvider({
           })
         );
       }
-      syncProfile({ savings: nextSavings });
+      syncProfile({ savings: nextSavings, xp: nextXp });
     },
     deleteExpense: (id) => {
       const target = dataRef.current.expenses.find((e) => e.id === id);
@@ -1219,10 +1162,22 @@ export function TwinProvider({
         },
       }));
     },
+    setDesiredScore: (dateKey, score) => {
+      setData((prev) => {
+        const next = { ...prev.desiredScores };
+        if (score === null || Number.isNaN(score)) {
+          delete next[dateKey];
+        } else {
+          next[dateKey] = Math.min(100, Math.max(0, Math.round(score)));
+        }
+        return { ...prev, desiredScores: next };
+      });
+    },
     resetTwinData: () => {
       setData({
         ...DEFAULT_TWIN_DATA,
-        dailyActivity: seedCurrentMonthActivity(),
+        dailyActivity: {},
+        desiredScores: {},
       });
       syncProfile({
         energy: DEFAULT_TWIN_DATA.energy,
