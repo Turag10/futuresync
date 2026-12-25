@@ -1,10 +1,22 @@
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || "";
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || "";
+const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL || "").trim();
+const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY || "").trim();
 
-/** true when both VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY are provided */
-export const supabaseConfigured = !!(supabaseUrl && supabaseAnonKey);
+function isValidSupabaseConfig(url: string, key: string): boolean {
+  if (!url || !key) return false;
+  if (url.includes("your-project") || url.includes("placeholder")) return false;
+  if (key.startsWith("your_") || key.includes("placeholder")) return false;
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "https:" || parsed.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
+/** true only when real VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY are provided */
+export const supabaseConfigured = isValidSupabaseConfig(supabaseUrl, supabaseAnonKey);
 
 /**
  * Supabase client — only valid when `supabaseConfigured` is true.

@@ -5,12 +5,13 @@ import Logo from "../components/Logo";
 import type { User } from "../App";
 import { supabase, supabaseConfigured } from "../lib/supabase";
 
-type Props = { onLogin: (user: User) => void };
+type Props = { onLogin: (user: User, remember?: boolean) => void };
 
 export default function Login({ onLogin }: Props) {
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [remember, setRemember] = useState(false);
   const [show, setShow] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -34,21 +35,24 @@ export default function Login({ onLogin }: Props) {
 
       const u = data.user;
       if (u?.email) {
-        onLogin({
-          id: u.id,
-          name:
-            (u.user_metadata?.name as string | undefined) ||
-            u.email.split("@")[0] ||
-            "User",
-          email: u.email,
-        });
+        onLogin(
+          {
+            id: u.id,
+            name:
+              (u.user_metadata?.name as string | undefined) ||
+              u.email.split("@")[0] ||
+              "User",
+            email: u.email,
+          },
+          remember
+        );
         navigate("/dashboard");
       }
       return;
     }
 
     // Local fallback when Supabase env vars are not configured
-    onLogin({ name: email.split("@")[0] || "Raihan", email: email.trim() });
+    onLogin({ name: email.split("@")[0] || "User", email: email.trim() }, remember);
     navigate("/dashboard");
   };
 
@@ -73,7 +77,17 @@ export default function Login({ onLogin }: Props) {
           <div className="input-wrap"><Mail size={17} /><input type="email" placeholder="Enter your email" value={email} onChange={e => setEmail(e.target.value)} /></div>
           <label>Password</label>
           <div className="input-wrap"><LockKeyhole size={17} /><input type={show ? "text" : "password"} placeholder="Enter your password" value={password} onChange={e => setPassword(e.target.value)} /><button type="button" className="input-icon-btn" onClick={() => setShow(!show)}>{show ? <EyeOff size={17}/> : <Eye size={17}/>}</button></div>
-          <div className="auth-row"><label className="remember"><input type="checkbox" defaultChecked /> Remember me</label><a href="#forgot">Forgot Password?</a></div>
+          <div className="auth-row">
+            <label className="remember">
+              <input
+                type="checkbox"
+                checked={remember}
+                onChange={(e) => setRemember(e.target.checked)}
+              />{" "}
+              Remember me
+            </label>
+            <a href="#forgot">Forgot Password?</a>
+          </div>
           {error && <div className="form-error">{error}</div>}
           <button className="gradient-btn full" type="submit" disabled={loading}>
             {loading ? "Logging in..." : "Login"}

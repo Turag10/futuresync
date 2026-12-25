@@ -14,6 +14,7 @@ import DashboardShell from "../components/DashboardShell";
 import NextActionPredictor from "../components/NextActionPredictor";
 import ProductivityChart from "../components/ProductivityChart";
 import LiveTimeline from "../components/LiveTimeline";
+import ActivityCalendar from "../components/ActivityCalendar";
 import { useTwin } from "../context/TwinContext";
 
 type Props = { user: User; onLogout: () => void };
@@ -145,6 +146,9 @@ export default function Dashboard({ user, onLogout }: Props) {
           <Link to="/ai" className="ghost-btn">View Suggestions <ArrowUpRight size={16}/></Link>
         </section>
       </div>
+
+      {/* Ongoing-Month Daily Activity Calendar */}
+      <ActivityCalendar />
     </DashboardShell>
   );
 }

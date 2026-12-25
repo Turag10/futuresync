@@ -67,14 +67,17 @@ function aiRateLimit(req, res, next) {
 
 /* ─── Gemini Setup ─── */
 let model = null;
+const geminiKey = (process.env.GEMINI_API_KEY || "").trim();
+const isPlaceholderKey =
+  !geminiKey || geminiKey === "your_gemini_api_key_here" || geminiKey.startsWith("your_");
 
-if (process.env.GEMINI_API_KEY) {
-  const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
+if (!isPlaceholderKey) {
+  const genAI = new GoogleGenerativeAI(geminiKey);
   model = genAI.getGenerativeModel({ model: GEMINI_MODEL });
   console.log(`✅ Gemini API connected (${GEMINI_MODEL})`);
 } else {
   console.log(
-    "⚠️  No GEMINI_API_KEY in server/.env — AI endpoints will return fallback responses."
+    "⚠️  No valid GEMINI_API_KEY in server/.env — AI endpoints will return fallback responses."
   );
 }
 

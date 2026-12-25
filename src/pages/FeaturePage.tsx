@@ -222,9 +222,9 @@ function GoalsPage() {
             <strong>
               {goals.length
                 ? Math.round(
-                    goals.reduce((sum, goal) => sum + goal.progress, 0) /
-                      goals.length
-                  )
+                  goals.reduce((sum, goal) => sum + goal.progress, 0) /
+                  goals.length
+                )
                 : 0}
               %
             </strong>
@@ -544,7 +544,7 @@ function FitnessPage() {
 
         <section className="panel">
           <h2>Bio-Rhythm Controls</h2>
-          
+
           <div className="simulator-control">
             <label>
               Daily Energy Level
@@ -763,9 +763,8 @@ function HabitsPage() {
           {habits.map((habit) => (
             <div className="habit-item" key={habit.id}>
               <button
-                className={`habit-check ${
-                  habit.checked ? "checked" : ""
-                }`}
+                className={`habit-check ${habit.checked ? "checked" : ""
+                  }`}
                 onClick={() => toggleHabit(habit.id)}
               >
                 {habit.checked && <Check size={17} />}
@@ -823,25 +822,25 @@ function AnalyticsPage() {
         desc="See how consistently you are moving toward your future."
       />
 
-    <div className="stats-grid">
-  <StatCard
-    title="Average Productivity"
-    value={`${average}%`}
-    to="/analytics"
-  />
+      <div className="stats-grid">
+        <StatCard
+          title="Average Productivity"
+          value={`${average}%`}
+          to="/analytics"
+        />
 
-  <StatCard
-    title="Today Live Output"
-    value={`${metrics.todayProductivity}%`}
-    to="/analytics"
-  />
+        <StatCard
+          title="Today Live Output"
+          value={`${metrics.todayProductivity}%`}
+          to="/analytics"
+        />
 
-  <StatCard
-    title="Consistency"
-    value={`${metrics.habitConsistencyPct}%`}
-    to="/analytics"
-  />
-</div>
+        <StatCard
+          title="Consistency"
+          value={`${metrics.habitConsistencyPct}%`}
+          to="/analytics"
+        />
+      </div>
       <section className="panel analytics-panel">
         <div className="panel-head">
           <h2>Productivity Analytics</h2>
@@ -948,8 +947,8 @@ function SimulatorPage() {
           {score >= 80
             ? "🚀 Excellent! Your current habits are creating strong future momentum."
             : score >= 60
-            ? "📈 You're on the right path. Increase consistency to improve your score."
-            : "🌱 Small daily improvements can significantly change your future."}
+              ? "📈 You're on the right path. Increase consistency to improve your score."
+              : "🌱 Small daily improvements can significantly change your future."}
         </p>
       </section>
     </>
@@ -974,7 +973,7 @@ function AIPage() {
       id: "init-1",
       role: "ai",
       content:
-        "Hello! I am your FutureSync AI Companion, powered by Gemini. I can answer ANY question — from deep architecture and coding drills to personalized study roadmaps, workout programs, budget audits, or general curiosity.\n\nAsk me anything or pick a quick prompt below!",
+        "Welcome back. I'm your **FutureSync AI** assistant — connected to your goals, tasks, habits, bio-energy, study progress, and finances.\n\nAsk for a daily plan, a status briefing, a study strategy, or any question on your mind.",
       timestamp: "Just now",
     },
   ]);
@@ -1113,34 +1112,34 @@ function AIPage() {
   };
 
   const quickPrompts = [
-    "How can I master TypeScript in 30 days?",
-    "Explain React 19 Server Components with an example",
-    "Design a 4-day workout plan for lean muscle & energy",
-    "How do I build a 6-month financial emergency runway?",
-    "What is quantum computing explained simply?",
+    "Give me a summary of how I'm doing today",
+    "Plan my next focus block",
+    "Which goal needs attention most?",
+    "How should I train with my current energy?",
+    "How can I improve my financial runway?",
   ];
 
   return (
     <>
       <FeatureHeader
         icon={<Brain />}
-        title="AI Companion & Oracle"
-        desc="Powered by Gemini — Ask any question across coding, productivity, science, or life planning."
+        title="AI Assistant"
+        desc="Your personal strategist synced across goals, tasks, study, energy, habits, and finances."
       />
 
-      {/* Server AI Status Bar (API key stays strictly on backend) */}
+      {/* Live AI Connection Status Bar */}
       <div className="ai-status-banner">
         <div className="ai-status-left">
           <span className={`status-dot ${backendHealth.aiConnected ? "connected" : "demo"}`} />
           <span>
             {backendHealth.aiConnected ? (
               <strong>
-                Server AI Connected • {backendHealth.model || "Gemini"} (Key secured server-side)
+                Live AI Connected · {backendHealth.model || "Gemini 2.0 Flash"}
               </strong>
-            ) : backendHealth.online ? (
-              <span>Backend Online • Set GEMINI_API_KEY in server/.env to enable Live AI</span>
             ) : (
-              <span>Demo Mode • Start backend server (npm run dev in server/) for Live AI</span>
+              <span>
+                <strong>Local Assistant Active</strong> · Context-aware mode using your live Digital Twin data
+              </span>
             )}
           </span>
         </div>
@@ -1151,11 +1150,11 @@ function AIPage() {
           disabled={checkingHealth}
         >
           <Sparkles size={14} />
-          {checkingHealth ? "Checking..." : "Check Server Status"}
+          {checkingHealth ? "Checking..." : "Refresh Status"}
         </button>
       </div>
 
-      {/* Futuristic Cyber Deck Chat Thread */}
+      {/* Chat Panel */}
       <section className="panel ai-feature-panel cyber-deck">
         <div className="cyber-deck-header">
           <div className="deck-title-group">
@@ -1166,12 +1165,14 @@ function AIPage() {
             </div>
             <div className="deck-badge">
               <Terminal size={13} />
-              <span>FUTURESYNC NEURAL INTERFACE</span>
+              <span>FUTURESYNC AI WORKSPACE</span>
             </div>
           </div>
           <div className="deck-controls">
             <span className="model-chip">
-              ⚡ {(backendHealth.model || "GEMINI-2.0-FLASH").toUpperCase()}
+              {backendHealth.aiConnected
+                ? `● ${(backendHealth.model || "GEMINI-2.0-FLASH").toUpperCase()}`
+                : "● LOCAL TWIN MODE"}
             </span>
             <button
               className="deck-tool-btn"
@@ -1203,7 +1204,7 @@ function AIPage() {
               <div className="message-bubble">
                 <div className="message-header-bar">
                   <span className="message-sender">
-                    {msg.role === "ai" ? "FutureSync AI Oracle" : "You"}
+                    {msg.role === "ai" ? "FutureSync AI" : "You"}
                   </span>
                   <span className="message-time">{msg.timestamp}</span>
                 </div>
@@ -1275,7 +1276,11 @@ function AIPage() {
                   <span />
                   <span />
                 </div>
-                <span>Synthesizing response with Gemini 3.5...</span>
+                <span>
+                  {backendHealth.aiConnected
+                    ? "Thinking with live AI..."
+                    : "Analyzing your Digital Twin..."}
+                </span>
               </div>
             </div>
           )}
