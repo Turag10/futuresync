@@ -1137,9 +1137,7 @@ function AIPage() {
             <h1>AI Companion</h1>
             <span className="simple-ai-status">
               <i className={`status-dot ${backendHealth.aiConnected ? "connected" : "demo"}`} />
-              {backendHealth.aiConnected
-                ? `Live · ${backendHealth.model || "Gemini"}`
-                : "Local mode"}
+              {backendHealth.aiConnected ? "Live" : "Local mode"}
             </span>
           </div>
         </div>
