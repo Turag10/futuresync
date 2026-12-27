@@ -39,39 +39,38 @@ export default function Login({ onLogin }: Props) {
     setError("");
     if (!email || !password) return setError("Please enter your email and password.");
 
-    if (supabaseConfigured && supabase) {
-      setLoading(true);
-      const { data, error: authError } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
-        password,
-      });
-      setLoading(false);
-
-      if (authError) {
-        return setError(authError.message);
-      }
-
-      const u = data.user;
-      if (u?.email) {
-        onLogin(
-          {
-            id: u.id,
-            name:
-              (u.user_metadata?.name as string | undefined) ||
-              u.email.split("@")[0] ||
-              "User",
-            email: u.email,
-          },
-          remember
-        );
-        navigate("/dashboard");
-      }
-      return;
+    if (!supabaseConfigured || !supabase) {
+      return setError(
+        "Secure authentication is not configured yet. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to sign in."
+      );
     }
 
-    // Local fallback when Supabase env vars are not configured
-    onLogin({ name: email.split("@")[0] || "User", email: email.trim() }, remember);
-    navigate("/dashboard");
+    setLoading(true);
+    const { data, error: authError } = await supabase.auth.signInWithPassword({
+      email: email.trim(),
+      password,
+    });
+    setLoading(false);
+
+    if (authError) {
+      return setError(authError.message);
+    }
+
+    const u = data.user;
+    if (u?.email) {
+      onLogin(
+        {
+          id: u.id,
+          name:
+            (u.user_metadata?.name as string | undefined) ||
+            u.email.split("@")[0] ||
+            "User",
+          email: u.email,
+        },
+        remember
+      );
+      navigate("/dashboard");
+    }
   };
 
   return (

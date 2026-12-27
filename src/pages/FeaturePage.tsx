@@ -21,6 +21,7 @@ import {
   Plus,
   RotateCcw,
   Send,
+  ShieldCheck,
   Sparkles,
   Trash2,
   UserRound,
@@ -37,6 +38,7 @@ import FormattedMessage from "../components/FormattedMessage";
 import ActivityCalendar from "../components/ActivityCalendar";
 import { useTwin } from "../context/TwinContext";
 import { chatWithAI, checkBackendHealth, type BackendHealth, type ChatMessage } from "../lib/api";
+import { supabase, supabaseConfigured } from "../lib/supabase";
 
 type Props = {
   user: User;
@@ -110,6 +112,12 @@ const data: Record<
     desc: "Get practical suggestions to plan, practice and improve.",
     icon: <Brain />,
   },
+
+  account: {
+    title: "Account & Security",
+    desc: "Manage your profile, password, and server-side session security.",
+    icon: <ShieldCheck />,
+  },
 };
 
 export default function FeaturePage({ user, onLogout }: Props) {
@@ -129,6 +137,7 @@ export default function FeaturePage({ user, onLogout }: Props) {
         {key === "analytics" && <AnalyticsPage />}
         {key === "simulator" && <SimulatorPage />}
         {key === "ai" && <AIPage />}
+        {key === "account" && <AccountPage user={user} onLogout={onLogout} />}
 
         {!data[key] && <GoalsPage />}
       </div>
@@ -1386,6 +1395,134 @@ function AIPage() {
 /* =====================================================
    SHARED COMPONENTS
 ===================================================== */
+
+function AccountPage({ user, onLogout }: { user: User; onLogout: () => void }) {
+  const { syncStatus } = useTwin();
+  const [displayName, setDisplayName] = useState(user.name);
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [statusMsg, setStatusMsg] = useState("");
+  const [errorMsg, setErrorMsg] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const handleUpdateProfile = async () => {
+    setStatusMsg("");
+    setErrorMsg("");
+    if (!displayName.trim()) return setErrorMsg("Display name cannot be empty.");
+    if (!supabaseConfigured || !supabase) {
+      return setErrorMsg("Supabase Auth is not configured.");
+    }
+    setSaving(true);
+    const { error } = await supabase.auth.updateUser({
+      data: { name: displayName.trim() },
+    });
+    if (!error && user.id) {
+      await supabase
+        .from("profiles")
+        .upsert({ id: user.id, name: displayName.trim() }, { onConflict: "id" });
+    }
+    setSaving(false);
+    if (error) return setErrorMsg(error.message);
+    setStatusMsg("Profile name updated.");
+  };
+
+  const handleUpdatePassword = async () => {
+    setStatusMsg("");
+    setErrorMsg("");
+    if (newPassword.length < 6) {
+      return setErrorMsg("New password must be at least 6 characters.");
+    }
+    if (newPassword !== confirmPassword) {
+      return setErrorMsg("Passwords do not match.");
+    }
+    if (!supabaseConfigured || !supabase) {
+      return setErrorMsg("Supabase Auth is not configured.");
+    }
+    setSaving(true);
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    setSaving(false);
+    if (error) return setErrorMsg(error.message);
+    setNewPassword("");
+    setConfirmPassword("");
+    setStatusMsg("Password updated securely.");
+  };
+
+  return (
+    <>
+      <FeatureHeader
+        icon={<ShieldCheck />}
+        title="Account & Security"
+        desc="Manage your authenticated profile, password, and server-side authorization status."
+      />
+
+      <div className="feature-content-grid">
+        <section className="panel large-feature">
+          <h2>Profile &amp; Credentials</h2>
+
+          <div className="insight-row">
+            <span>Email</span>
+            <strong>{user.email}</strong>
+          </div>
+          <div className="insight-row">
+            <span>User ID</span>
+            <strong style={{ fontSize: 11 }}>{user.id || "Pending verification"}</strong>
+          </div>
+          <div className="insight-row">
+            <span>Cloud Sync</span>
+            <strong>{syncStatus.toUpperCase()}</strong>
+          </div>
+
+          <h3 style={{ marginTop: 18 }}>Update Display Name</h3>
+          <div className="feature-input-row">
+            <input
+              type="text"
+              value={displayName}
+              onChange={(e) => setDisplayName(e.target.value)}
+              placeholder="Display name"
+            />
+            <button className="gradient-btn" onClick={handleUpdateProfile} disabled={saving}>
+              Save Name
+            </button>
+          </div>
+
+          <h3 style={{ marginTop: 18 }}>Change Password</h3>
+          <div className="feature-input-row">
+            <input
+              type="password"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              placeholder="New password (min 6 chars)"
+            />
+            <input
+              type="password"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              placeholder="Confirm new password"
+            />
+            <button className="gradient-btn" onClick={handleUpdatePassword} disabled={saving}>
+              Update Password
+            </button>
+          </div>
+
+          {errorMsg && <div className="form-error" style={{ marginTop: 12 }}>{errorMsg}</div>}
+          {statusMsg && (
+            <div style={{ marginTop: 12, color: "#34d399", fontSize: 13 }}>{statusMsg}</div>
+          )}
+        </section>
+
+        <section className="panel">
+          <h2>Session Security</h2>
+          <p style={{ fontSize: 12, color: "var(--muted)", lineHeight: 1.6 }}>
+            API requests send your signed Bearer JWT to the backend, where it is verified against Supabase Auth before accessing AI endpoints.
+          </p>
+          <button className="ghost-btn" onClick={onLogout} style={{ marginTop: 12 }}>
+            Sign Out of Session
+          </button>
+        </section>
+      </div>
+    </>
+  );
+}
 
 function FeatureHeader({
   icon,

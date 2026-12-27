@@ -27,37 +27,36 @@ export default function Signup({ onSignup }: Props) {
     if (password.length < 6) return setError("Password must be at least 6 characters.");
     if (password !== confirm) return setError("Passwords do not match.");
 
-    if (supabaseConfigured && supabase) {
-      setLoading(true);
-      const { data, error: authError } = await supabase.auth.signUp({
-        email: email.trim(),
-        password,
-        options: {
-          data: { name: name.trim() },
-        },
-      });
-      setLoading(false);
-
-      if (authError) {
-        return setError(authError.message);
-      }
-
-      if (data.session?.user?.email) {
-        onSignup({
-          id: data.session.user.id,
-          name: name.trim(),
-          email: data.session.user.email,
-        });
-        navigate("/dashboard");
-      } else {
-        setNotice("Account created! Please check your email to confirm, then log in.");
-      }
-      return;
+    if (!supabaseConfigured || !supabase) {
+      return setError(
+        "Secure account registration requires Supabase Auth. Configure VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY first."
+      );
     }
 
-    // Local fallback when Supabase env vars are not configured
-    onSignup({ name: name.trim(), email: email.trim() });
-    navigate("/dashboard");
+    setLoading(true);
+    const { data, error: authError } = await supabase.auth.signUp({
+      email: email.trim(),
+      password,
+      options: {
+        data: { name: name.trim() },
+      },
+    });
+    setLoading(false);
+
+    if (authError) {
+      return setError(authError.message);
+    }
+
+    if (data.session?.user?.email) {
+      onSignup({
+        id: data.session.user.id,
+        name: name.trim(),
+        email: data.session.user.email,
+      });
+      navigate("/dashboard");
+    } else {
+      setNotice("Account created! Please check your email to confirm, then log in.");
+    }
   };
 
   return (

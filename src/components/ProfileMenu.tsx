@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Bell, ChevronDown, LogOut, UserRound } from "lucide-react";
+import { Bell, ChevronDown, LogOut, ShieldCheck } from "lucide-react";
+import { Link } from "react-router-dom";
 import type { User } from "../App";
 
 type Props = { user: User; onLogout: () => void };
@@ -26,7 +27,13 @@ export default function ProfileMenu({ user, onLogout }: Props) {
               <small>{user.email}</small>
             </div>
           </div>
-          <div className="profile-line"><UserRound size={16} /> <span>Account information</span></div>
+          <Link
+            to="/account"
+            className="profile-line"
+            onClick={() => setOpen(false)}
+          >
+            <ShieldCheck size={16} /> <span>Account &amp; Security</span>
+          </Link>
           <button className="logout-item" onClick={onLogout}><LogOut size={16} /> Logout</button>
         </div>
       )}
