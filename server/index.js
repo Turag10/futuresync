@@ -65,6 +65,34 @@ function aiRateLimit(req, res, next) {
   return next();
 }
 
+async function requireAuth(req, res, next) {
+  const sbUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || "").trim().replace(/\/+$/, "");
+  const sbKey = (process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || "").trim();
+  if (!sbUrl || !sbKey || sbUrl.includes("your-project") || sbKey.startsWith("your_")) {
+    return next();
+  }
+
+  const authHeader = String(req.headers.authorization || "");
+  if (!authHeader.startsWith("Bearer ")) {
+    return res.status(401).json({ error: "Authorization token required" });
+  }
+
+  const token = authHeader.slice(7).trim();
+  try {
+    const resp = await fetch(`${sbUrl}/auth/v1/user`, {
+      headers: { apikey: sbKey, Authorization: `Bearer ${token}` },
+    });
+    if (!resp.ok) {
+      return res.status(401).json({ error: "Invalid or expired session token" });
+    }
+    const user = await resp.json();
+    req.authUserId = user?.id || null;
+    return next();
+  } catch {
+    return res.status(503).json({ error: "Auth verification service unavailable" });
+  }
+}
+
 /* ─── Gemini Setup (with automatic fallback models on 503/404 spikes) ─── */
 let genAI = null;
 const geminiKey = (process.env.GEMINI_API_KEY || "").trim();
@@ -139,7 +167,7 @@ Guidelines:
 - When giving recommendations or plans, be specific and actionable.`;
 
 /* ─── POST /api/chat — General AI Conversation ─── */
-app.post("/api/chat", aiRateLimit, async (req, res) => {
+app.post("/api/chat", aiRateLimit, requireAuth, async (req, res) => {
   try {
     const { message, context, history } = req.body ?? {};
 
@@ -183,7 +211,7 @@ app.post("/api/chat", aiRateLimit, async (req, res) => {
 /* ─── POST /api/predict — Next-Action Prediction ─── */
 const VALID_CATEGORIES = new Set(["study", "fitness", "finance", "task"]);
 
-app.post("/api/predict", aiRateLimit, async (req, res) => {
+app.post("/api/predict", aiRateLimit, requireAuth, async (req, res) => {
   try {
     const { twinState } = req.body ?? {};
 

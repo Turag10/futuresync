@@ -178,35 +178,42 @@ function GoalsPage() {
           </div>
 
           <div className="goal-list">
-            {goals.map((goal) => (
-              <div className="goal-item" key={goal.id}>
-                <div className="goal-item-top">
-                  <strong>{goal.title}</strong>
+            {goals.map((goal) => {
+              const linkedTasks = twin.tasks.filter((t) => t.goalId === goal.id);
+              const doneLinkedTasks = linkedTasks.filter((t) => t.completed).length;
+              const linkedHabits = twin.habits.filter((h) => h.goalId === goal.id);
+              return (
+                <div className="goal-item" key={goal.id}>
+                  <div className="goal-item-top">
+                    <strong>{goal.title}</strong>
 
-                  <button
-                    className="icon-btn"
-                    onClick={() => deleteGoal(goal.id)}
-                  >
-                    <Trash2 size={17} />
-                  </button>
+                    <button
+                      className="icon-btn"
+                      onClick={() => deleteGoal(goal.id)}
+                    >
+                      <Trash2 size={17} />
+                    </button>
+                  </div>
+
+                  <div className="progress-bar">
+                    <span style={{ width: `${goal.progress}%` }} />
+                  </div>
+
+                  <div className="progress-label">
+                    <span>
+                      {goal.progress}% completed · {doneLinkedTasks}/{linkedTasks.length} tasks · {linkedHabits.length} habit{linkedHabits.length === 1 ? "" : "s"}
+                    </span>
+
+                    <button
+                      className="small-action"
+                      onClick={() => increaseGoalProgress(goal.id)}
+                    >
+                      +10%
+                    </button>
+                  </div>
                 </div>
-
-                <div className="progress-bar">
-                  <span style={{ width: `${goal.progress}%` }} />
-                </div>
-
-                <div className="progress-label">
-                  <span>{goal.progress}% completed</span>
-
-                  <button
-                    className="small-action"
-                    onClick={() => increaseGoalProgress(goal.id)}
-                  >
-                    +10%
-                  </button>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </section>
 
@@ -248,13 +255,21 @@ function GoalsPage() {
 ===================================================== */
 
 function TasksPage() {
-  const { data: twin, addTask: addTwinTask, toggleTask, deleteTask } = useTwin();
+  const {
+    data: twin,
+    addTask: addTwinTask,
+    toggleTask,
+    deleteTask,
+    linkTaskToGoal,
+  } = useTwin();
   const tasks = twin.tasks;
+  const goals = twin.goals;
   const [newTask, setNewTask] = useState("");
+  const [selectedGoalId, setSelectedGoalId] = useState<string>("");
 
   const addTask = () => {
     if (!newTask.trim()) return;
-    addTwinTask(newTask);
+    addTwinTask(newTask, selectedGoalId || null);
     setNewTask("");
   };
 
@@ -263,7 +278,7 @@ function TasksPage() {
       <FeatureHeader
         icon={<CheckSquare />}
         title="Tasks"
-        desc="Manage today's actions and keep moving forward."
+        desc="Link daily tasks to your Goals—completing a linked task automatically boosts its goal by +10%."
       />
 
       <section className="panel large-feature">
@@ -275,7 +290,21 @@ function TasksPage() {
             placeholder="Add a new task..."
             value={newTask}
             onChange={(e) => setNewTask(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && addTask()}
           />
+
+          <select
+            value={selectedGoalId}
+            onChange={(e) => setSelectedGoalId(e.target.value)}
+            title="Link to goal"
+          >
+            <option value="">No linked goal</option>
+            {goals.map((g) => (
+              <option key={g.id} value={g.id}>
+                Goal: {g.title}
+              </option>
+            ))}
+          </select>
 
           <button className="gradient-btn" onClick={addTask}>
             <Plus size={17} />
@@ -297,6 +326,20 @@ function TasksPage() {
               </button>
 
               <span>{task.title}</span>
+
+              <select
+                value={task.goalId || ""}
+                onChange={(e) => linkTaskToGoal(task.id, e.target.value || null)}
+                style={{ maxWidth: 160, fontSize: 11, padding: "4px 6px" }}
+                title="Linked goal"
+              >
+                <option value="">Unlinked</option>
+                {goals.map((g) => (
+                  <option key={g.id} value={g.id}>
+                    🎯 {g.title}
+                  </option>
+                ))}
+              </select>
 
               <button
                 className="icon-btn"
@@ -732,13 +775,21 @@ function FinancesPage() {
 ===================================================== */
 
 function HabitsPage() {
-  const { data: twin, addHabit: addTwinHabit, toggleHabit, deleteHabit } = useTwin();
+  const {
+    data: twin,
+    addHabit: addTwinHabit,
+    toggleHabit,
+    deleteHabit,
+    linkHabitToGoal,
+  } = useTwin();
   const habits = twin.habits;
+  const goals = twin.goals;
   const [newHabit, setNewHabit] = useState("");
+  const [selectedGoalId, setSelectedGoalId] = useState<string>("");
 
   const addHabit = () => {
     if (!newHabit.trim()) return;
-    addTwinHabit(newHabit);
+    addTwinHabit(newHabit, selectedGoalId || null);
     setNewHabit("");
   };
 
@@ -747,7 +798,7 @@ function HabitsPage() {
       <FeatureHeader
         icon={<Flame />}
         title="Habits"
-        desc="Small actions repeated consistently create big changes."
+        desc="Connect recurring habits to your Goals—each check-in builds your streak and adds +5% goal progress."
       />
 
       <section className="panel large-feature">
@@ -761,6 +812,18 @@ function HabitsPage() {
             onChange={(e) => setNewHabit(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && addHabit()}
           />
+          <select
+            value={selectedGoalId}
+            onChange={(e) => setSelectedGoalId(e.target.value)}
+            title="Link habit to goal"
+          >
+            <option value="">No linked goal</option>
+            {goals.map((g) => (
+              <option key={g.id} value={g.id}>
+                Goal: {g.title}
+              </option>
+            ))}
+          </select>
           <button className="gradient-btn" onClick={addHabit}>
             <Plus size={17} />
             Add Habit
@@ -786,6 +849,19 @@ function HabitsPage() {
               </div>
 
               <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                <select
+                  value={habit.goalId || ""}
+                  onChange={(e) => linkHabitToGoal(habit.id, e.target.value || null)}
+                  style={{ maxWidth: 150, fontSize: 11, padding: "4px 6px" }}
+                  title="Linked goal"
+                >
+                  <option value="">Unlinked</option>
+                  {goals.map((g) => (
+                    <option key={g.id} value={g.id}>
+                      🎯 {g.title}
+                    </option>
+                  ))}
+                </select>
                 <span>
                   {habit.checked ? "Done" : "Check in"}
                 </span>
@@ -810,16 +886,31 @@ function HabitsPage() {
 ===================================================== */
 
 function AnalyticsPage() {
-  const { metrics } = useTwin();
+  const { data: twin, metrics } = useTwin();
   const [period, setPeriod] = useState("week");
 
-  const values =
-    period === "week"
-      ? [45, 65, 40, 80, 60, 90, metrics.todayProductivity]
-      : [55, 70, 62, 88, 76, 92, metrics.todayProductivity];
+  const dayCount = period === "week" ? 7 : 14;
+  const series = Array.from({ length: dayCount }, (_, idx) => {
+    const d = new Date();
+    d.setDate(d.getDate() - (dayCount - 1 - idx));
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    const key = `${y}-${m}-${day}`;
+    const rec = twin.dailyActivity[key];
+    const isToday = idx === dayCount - 1;
+    const score = rec ? rec.score : isToday ? metrics.todayProductivity : 0;
+    const label = isToday
+      ? "Today"
+      : d.toLocaleDateString(undefined, { weekday: "short" });
+    return { key, label, score, xp: rec?.xpEarned ?? 0, actions: rec?.actions ?? 0 };
+  });
 
+  const activeDays = series.filter((s) => s.score > 0).length;
+  const totalPeriodXp = series.reduce((sum, s) => sum + s.xp, 0);
+  const totalActions = series.reduce((sum, s) => sum + s.actions, 0);
   const average = Math.round(
-    values.reduce((a, b) => a + b, 0) / values.length
+    series.reduce((a, b) => a + b.score, 0) / series.length
   );
 
   return (
@@ -827,51 +918,59 @@ function AnalyticsPage() {
       <FeatureHeader
         icon={<BarChart3 />}
         title="Analytics"
-        desc="See how consistently you are moving toward your future."
+        desc="Real activity summarized over time from your saved daily progress records."
       />
 
       <div className="stats-grid">
         <StatCard
-          title="Average Productivity"
+          title={`Avg Score (${dayCount}d)`}
           value={`${average}%`}
           to="/analytics"
         />
 
         <StatCard
-          title="Today Live Output"
-          value={`${metrics.todayProductivity}%`}
+          title="Active Days"
+          value={`${activeDays}/${dayCount}`}
+          to="/calendar"
+        />
+
+        <StatCard
+          title="Logged Actions"
+          value={String(totalActions)}
           to="/analytics"
         />
 
         <StatCard
-          title="Consistency"
-          value={`${metrics.habitConsistencyPct}%`}
+          title={`Period XP (${dayCount}d)`}
+          value={`+${totalPeriodXp}`}
           to="/analytics"
         />
       </div>
       <section className="panel analytics-panel">
         <div className="panel-head">
-          <h2>Productivity Analytics</h2>
+          <h2>Progress Records Over Time</h2>
 
           <select
             value={period}
             onChange={(e) => setPeriod(e.target.value)}
           >
-            <option value="week">This Week</option>
-            <option value="month">This Month</option>
+            <option value="week">Last 7 Days</option>
+            <option value="month">Last 14 Days</option>
           </select>
         </div>
 
         <div className="analytics-chart">
-          {values.map((value, index) => (
-            <div className="bar-column" key={index}>
+          {series.map((item) => (
+            <div
+              className="bar-column"
+              key={item.key}
+              title={`${item.key}: ${item.score}% (${item.actions} actions, +${item.xp} XP)`}
+            >
               <div
                 className="analytics-bar"
-                style={{ height: `${value}%` }}
+                style={{ height: `${Math.max(4, item.score)}%` }}
               />
-              <span>
-                {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][index]}
-              </span>
+              <span>{item.label}</span>
             </div>
           ))}
         </div>

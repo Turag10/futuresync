@@ -41,6 +41,40 @@ export function setSecurityHeaders(res) {
   res.setHeader("Referrer-Policy", "no-referrer");
 }
 
+/**
+ * Server-side authorization via Supabase Auth JWT when SUPABASE_URL + SUPABASE_ANON_KEY are configured.
+ * If Supabase is not configured on the server, requests are allowed through.
+ */
+export async function verifyServerAuth(req) {
+  const sbUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || "").trim().replace(/\/+$/, "");
+  const sbKey = (process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || "").trim();
+  if (!sbUrl || !sbKey || sbUrl.includes("your-project") || sbKey.startsWith("your_")) {
+    return { ok: true, userId: null };
+  }
+
+  const authHeader = String(req.headers?.authorization || "");
+  if (!authHeader.startsWith("Bearer ")) {
+    return { ok: false, status: 401, error: "Authorization token required" };
+  }
+
+  const token = authHeader.slice(7).trim();
+  try {
+    const resp = await fetch(`${sbUrl}/auth/v1/user`, {
+      headers: {
+        apikey: sbKey,
+        Authorization: `Bearer ${token}`,
+      },
+    });
+    if (!resp.ok) {
+      return { ok: false, status: 401, error: "Invalid or expired session token" };
+    }
+    const user = await resp.json();
+    return { ok: true, userId: user?.id || null };
+  } catch {
+    return { ok: false, status: 503, error: "Auth verification service unavailable" };
+  }
+}
+
 export async function generateWithFallback(prompt) {
   if (!genAI) {
     throw new Error("AI not configured");

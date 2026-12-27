@@ -1,5 +1,23 @@
+import { supabase, supabaseConfigured } from "./supabase";
+
 const configuredApiUrl = (import.meta.env.VITE_API_URL || "").trim().replace(/\/+$/, "");
 const BACKEND_URL = configuredApiUrl || (import.meta.env.DEV ? "http://localhost:3001" : "");
+
+async function getAuthHeaders(): Promise<Record<string, string>> {
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (supabaseConfigured && supabase) {
+    try {
+      const { data } = await supabase.auth.getSession();
+      const token = data.session?.access_token;
+      if (token) {
+        headers["Authorization"] = `Bearer ${token}`;
+      }
+    } catch {
+      // Ignore auth header errors when offline
+    }
+  }
+  return headers;
+}
 
 export interface TwinContext {
   goals?: { title: string; progress: number }[];
@@ -45,9 +63,10 @@ export async function chatWithAI(
   context?: TwinContext
 ): Promise<string> {
   try {
+    const headers = await getAuthHeaders();
     const res = await fetch(`${BACKEND_URL}/api/chat`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers,
       body: JSON.stringify({ message, history, context }),
     });
 
@@ -77,9 +96,10 @@ export async function predictNextAction(
   twinState: TwinContext
 ): Promise<AIPrediction | null> {
   try {
+    const headers = await getAuthHeaders();
     const res = await fetch(`${BACKEND_URL}/api/predict`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers,
       body: JSON.stringify({ twinState }),
     });
 

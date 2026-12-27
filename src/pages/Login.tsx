@@ -14,7 +14,25 @@ export default function Login({ onLogin }: Props) {
   const [remember, setRemember] = useState(false);
   const [show, setShow] = useState(false);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(false);
+
+  const handleForgotPassword = async (e: React.MouseEvent) => {
+    e.preventDefault();
+    setError("");
+    setNotice("");
+    if (!email.trim()) {
+      return setError("Enter your email address first to receive a password reset link.");
+    }
+    if (!supabaseConfigured || !supabase) {
+      return setNotice("Password reset emails require Supabase Auth configuration.");
+    }
+    const { error: resetErr } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+      redirectTo: window.location.origin,
+    });
+    if (resetErr) return setError(resetErr.message);
+    setNotice("Password reset link sent! Check your email inbox.");
+  };
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -86,9 +104,10 @@ export default function Login({ onLogin }: Props) {
               />{" "}
               Remember me
             </label>
-            <a href="#forgot">Forgot Password?</a>
+            <a href="#forgot" onClick={handleForgotPassword}>Forgot Password?</a>
           </div>
           {error && <div className="form-error">{error}</div>}
+          {notice && <div className="form-success" style={{ color: "#34d399", fontSize: "0.9rem", marginBottom: "0.75rem" }}>{notice}</div>}
           <button className="gradient-btn full" type="submit" disabled={loading}>
             {loading ? "Logging in..." : "Login"}
           </button>

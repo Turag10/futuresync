@@ -4,6 +4,7 @@ import {
   generateWithFallback,
   isAIConfigured,
   setSecurityHeaders,
+  verifyServerAuth,
 } from "./_gemini.js";
 
 export default async function handler(req, res) {
@@ -11,6 +12,11 @@ export default async function handler(req, res) {
 
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Method not allowed" });
+  }
+
+  const auth = await verifyServerAuth(req);
+  if (!auth.ok) {
+    return res.status(auth.status || 401).json({ error: auth.error });
   }
 
   try {

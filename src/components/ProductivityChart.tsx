@@ -12,40 +12,48 @@ interface ChartDataPoint {
   note: string;
 }
 
-const BASE_7_DAYS: ChartDataPoint[] = [
-  { label: "Mon", productivity: 45, futureScore: 68, note: "Week kickoff • baseline habits" },
-  { label: "Tue", productivity: 72, futureScore: 70, note: "TypeScript study + 30m workout" },
-  { label: "Wed", productivity: 60, futureScore: 72, note: "Recovery & review session" },
-  { label: "Thu", productivity: 85, futureScore: 76, note: "Peak sprint • zero impulse spend" },
-  { label: "Fri", productivity: 75, futureScore: 78, note: "System design sprint completed" },
-  { label: "Sat", productivity: 92, futureScore: 82, note: "Optimal focus & habit streak" },
-];
-
-const BASE_30_DAYS: ChartDataPoint[] = [
-  { label: "Day 1", productivity: 48, futureScore: 62, note: "Baseline habit start" },
-  { label: "Day 6", productivity: 58, futureScore: 66, note: "Consistent coding drills" },
-  { label: "Day 12", productivity: 66, futureScore: 71, note: "Spaced repetition milestone" },
-  { label: "Day 18", productivity: 75, futureScore: 75, note: "Fitness + Study synergy peak" },
-  { label: "Day 24", productivity: 84, futureScore: 80, note: "Runway cushion expansion" },
-];
-
 export default function ProductivityChart() {
   const { data, metrics } = useTwin();
   const [range, setRange] = useState<TimeRange>("7");
   const [activeSeries, setActiveSeries] = useState<ActiveSeries>("both");
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
 
-  const liveTodayPoint: ChartDataPoint = {
-    label: range === "7" ? "Today" : "Day 30",
-    productivity: metrics.todayProductivity,
-    futureScore: metrics.futureScore,
-    note: `${metrics.completedTasks}/${data.tasks.length} tasks • ${metrics.checkedHabits}/${data.habits.length} habits • ${data.energy}% energy`,
-  };
+  const numDays = range === "7" ? 7 : 30;
+  const dataset: ChartDataPoint[] = Array.from({ length: numDays }, (_, idx) => {
+    const d = new Date();
+    d.setDate(d.getDate() - (numDays - 1 - idx));
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    const key = `${y}-${m}-${day}`;
+    const rec = data.dailyActivity[key];
+    const isToday = idx === numDays - 1;
 
-  const dataset =
-    range === "7"
-      ? [...BASE_7_DAYS, liveTodayPoint]
-      : [...BASE_30_DAYS, liveTodayPoint];
+    if (isToday) {
+      return {
+        label: range === "7" ? "Today" : `Day ${numDays}`,
+        productivity: rec?.score ?? metrics.todayProductivity,
+        futureScore: metrics.futureScore,
+        note: `${metrics.completedTasks}/${data.tasks.length} tasks • ${metrics.checkedHabits}/${data.habits.length} habits • ${data.energy}% energy`,
+      };
+    }
+
+    const label =
+      range === "7"
+        ? d.toLocaleDateString(undefined, { weekday: "short" })
+        : `${m}/${day}`;
+
+    return {
+      label,
+      productivity: rec?.score ?? 0,
+      futureScore: rec
+        ? Math.min(100, Math.round(metrics.futureScore * 0.5 + rec.score * 0.5))
+        : Math.max(0, metrics.futureScore - (numDays - 1 - idx)),
+      note: rec
+        ? `${rec.tasksCompleted} tasks • ${rec.habitsChecked} habits • ${rec.studyMinutes}m study • +${rec.xpEarned} XP`
+        : "No progress record logged",
+    };
+  });
   const numPoints = dataset.length;
 
   const svgWidth = 660;

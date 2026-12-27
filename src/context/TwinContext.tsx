@@ -22,6 +22,7 @@ export type TaskItem = {
   id: string;
   title: string;
   completed: boolean;
+  goalId?: string | null;
 };
 
 export type HabitItem = {
@@ -29,6 +30,7 @@ export type HabitItem = {
   title: string;
   streak: number;
   checked: boolean;
+  goalId?: string | null;
 };
 
 export type SkillTopic = {
@@ -182,14 +184,14 @@ const DEFAULT_TWIN_DATA: TwinData = {
     { id: "seed-goal-3", title: "Improve React Skills", progress: 80 },
   ],
   tasks: [
-    { id: "seed-task-1", title: "Practice TypeScript", completed: false },
-    { id: "seed-task-2", title: "Work on FutureSync UI", completed: true },
-    { id: "seed-task-3", title: "Review React concepts", completed: false },
+    { id: "seed-task-1", title: "Practice TypeScript", completed: false, goalId: "seed-goal-1" },
+    { id: "seed-task-2", title: "Work on FutureSync UI", completed: true, goalId: "seed-goal-2" },
+    { id: "seed-task-3", title: "Review React concepts", completed: false, goalId: "seed-goal-3" },
   ],
   habits: [
-    { id: "seed-habit-1", title: "Code for 1 hour", streak: 7, checked: false },
-    { id: "seed-habit-2", title: "Read documentation", streak: 4, checked: false },
-    { id: "seed-habit-3", title: "Exercise", streak: 10, checked: true },
+    { id: "seed-habit-1", title: "Code for 1 hour", streak: 7, checked: false, goalId: "seed-goal-1" },
+    { id: "seed-habit-2", title: "Read documentation", streak: 4, checked: false, goalId: "seed-goal-3" },
+    { id: "seed-habit-3", title: "Exercise", streak: 10, checked: true, goalId: null },
   ],
   studyTopics: [
     {
@@ -282,13 +284,15 @@ interface TwinContextValue {
   deleteGoal: (id: string) => void;
   increaseGoalProgress: (id: string) => void;
   // Tasks
-  addTask: (title: string) => void;
+  addTask: (title: string, goalId?: string | null) => void;
   toggleTask: (id: string) => void;
   deleteTask: (id: string) => void;
+  linkTaskToGoal: (taskId: string, goalId: string | null) => void;
   // Habits
-  addHabit: (title: string) => void;
+  addHabit: (title: string, goalId?: string | null) => void;
   toggleHabit: (id: string) => void;
   deleteHabit: (id: string) => void;
+  linkHabitToGoal: (habitId: string, goalId: string | null) => void;
   // Study
   addTopic: (title: string, category: string) => void;
   deleteTopic: (id: string) => void;
@@ -452,6 +456,30 @@ export function TwinProvider({
     );
   };
 
+  const syncProgressRecord = (record?: DailyActivityRecord) => {
+    const client = supabase;
+    if (!canSync || !client || !userId || !record) return;
+    syncWrite(() =>
+      client.from("progress_records").upsert(
+        {
+          user_id: userId,
+          record_date: record.date,
+          actions: record.actions,
+          xp_earned: record.xpEarned,
+          tasks_completed: record.tasksCompleted,
+          habits_checked: record.habitsChecked,
+          study_minutes: record.studyMinutes,
+          workouts: record.workouts,
+          goals_updated: record.goalsUpdated,
+          expenses_logged: record.expensesLogged,
+          score: record.score,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "user_id,record_date" }
+      )
+    );
+  };
+
   // Reload local cache when active user changes
   useEffect(() => {
     setData(loadCachedTwinData(storageKey));
@@ -487,10 +515,11 @@ export function TwinProvider({
           workoutsRes,
           expensesRes,
           profileRes,
+          progressRes,
         ] = await Promise.all([
           supabase.from("goals").select("id,title,progress").order("created_at", { ascending: true }),
-          supabase.from("tasks").select("id,title,completed").order("created_at", { ascending: true }),
-          supabase.from("habits").select("id,title,streak,checked").order("created_at", { ascending: true }),
+          supabase.from("tasks").select("id,title,completed,goal_id").order("created_at", { ascending: true }),
+          supabase.from("habits").select("id,title,streak,checked,goal_id").order("created_at", { ascending: true }),
           supabase
             .from("study_topics")
             .select("id,title,category,progress,review_due")
@@ -501,13 +530,17 @@ export function TwinProvider({
             .order("logged_at", { ascending: false }),
           supabase
             .from("expenses")
-            .select("id,title,amount,category")
+            .select("id,title,amount,category,created_at")
             .order("created_at", { ascending: false }),
           supabase
             .from("profiles")
             .select("energy,sleep,savings,monthly_burn,study_minutes_today,sprints_completed,xp")
             .eq("id", userId)
             .maybeSingle(),
+          supabase
+            .from("progress_records")
+            .select("record_date,actions,xp_earned,tasks_completed,habits_checked,study_minutes,workouts,goals_updated,expenses_logged,score,updated_at")
+            .order("record_date", { ascending: true }),
         ]);
 
         if (cancelled) return;
@@ -519,7 +552,8 @@ export function TwinProvider({
           topicsRes.error ||
           workoutsRes.error ||
           expensesRes.error ||
-          profileRes.error;
+          profileRes.error ||
+          progressRes.error;
 
         if (hasQueryError) {
           console.warn("Supabase hydration partial error:", {
@@ -544,6 +578,23 @@ export function TwinProvider({
           (expensesRes.data?.length ?? 0);
 
         const profile = profileRes.data;
+        const remoteProgressRows = progressRes.data ?? [];
+        const hydratedActivity: Record<string, DailyActivityRecord> = {};
+        for (const r of remoteProgressRows) {
+          hydratedActivity[r.record_date] = {
+            date: r.record_date,
+            actions: r.actions ?? 0,
+            xpEarned: r.xp_earned ?? 0,
+            tasksCompleted: r.tasks_completed ?? 0,
+            habitsChecked: r.habits_checked ?? 0,
+            studyMinutes: r.study_minutes ?? 0,
+            workouts: r.workouts ?? 0,
+            goalsUpdated: r.goals_updated ?? 0,
+            expensesLogged: r.expenses_logged ?? 0,
+            score: r.score ?? 0,
+            lastUpdated: r.updated_at ?? new Date().toISOString(),
+          };
+        }
 
         setData((prev) => ({
           ...prev,
@@ -561,6 +612,7 @@ export function TwinProvider({
                   id: t.id,
                   title: t.title,
                   completed: Boolean(t.completed),
+                  goalId: t.goal_id ?? null,
                 }))
               : prev.tasks,
           habits:
@@ -570,6 +622,7 @@ export function TwinProvider({
                   title: h.title,
                   streak: h.streak ?? 0,
                   checked: Boolean(h.checked),
+                  goalId: h.goal_id ?? null,
                 }))
               : prev.habits,
           studyTopics:
@@ -602,8 +655,11 @@ export function TwinProvider({
                   title: e.title,
                   amount: Number(e.amount ?? 0),
                   category: e.category ?? "General",
+                  date: e.created_at ? String(e.created_at).slice(0, 10) : undefined,
                 }))
               : prev.expenses,
+          dailyActivity:
+            remoteProgressRows.length > 0 ? hydratedActivity : prev.dailyActivity,
           energy: profile?.energy ?? prev.energy,
           sleep: profile?.sleep != null ? Number(profile.sleep) : prev.sleep,
           savings: profile?.savings != null ? Number(profile.savings) : prev.savings,
@@ -768,6 +824,8 @@ export function TwinProvider({
       setData((prev) => ({
         ...prev,
         goals: prev.goals.filter((g) => g.id !== id),
+        tasks: prev.tasks.map((t) => (t.goalId === id ? { ...t, goalId: null } : t)),
+        habits: prev.habits.map((h) => (h.goalId === id ? { ...h, goalId: null } : h)),
       }));
       const client = supabase;
       if (client && isUuid(id)) {
@@ -780,15 +838,16 @@ export function TwinProvider({
       const nextProgress = Math.min(100, current.progress + 10);
       const nextXp = dataRef.current.xp + 10;
       const todayKey = getLocalDateKey();
+      const nextDaily = applyActivityDelta(dataRef.current.dailyActivity, todayKey, {
+        actions: 1,
+        goalsUpdated: 1,
+        xpEarned: 10,
+      });
       setData((prev) => ({
         ...prev,
         goals: prev.goals.map((g) => (g.id === id ? { ...g, progress: nextProgress } : g)),
         xp: nextXp,
-        dailyActivity: applyActivityDelta(prev.dailyActivity, todayKey, {
-          actions: 1,
-          goalsUpdated: 1,
-          xpEarned: 10,
-        }),
+        dailyActivity: nextDaily,
       }));
       const client = supabase;
       if (client && isUuid(id)) {
@@ -797,27 +856,35 @@ export function TwinProvider({
         );
       }
       syncProfile({ xp: nextXp });
+      syncProgressRecord(nextDaily[todayKey]);
     },
-    addTask: (title) => {
+    addTask: (title, goalId = null) => {
       const clean = title.trim();
       if (!clean) return;
       const id = makeId();
       const todayKey = getLocalDateKey();
+      const normalizedGoalId = goalId || null;
+      const nextDaily = applyActivityDelta(dataRef.current.dailyActivity, todayKey, {
+        actions: 1,
+      });
       setData((prev) => ({
         ...prev,
-        tasks: [...prev.tasks, { id, title: clean, completed: false }],
-        dailyActivity: applyActivityDelta(prev.dailyActivity, todayKey, {
-          actions: 1,
-        }),
+        tasks: [...prev.tasks, { id, title: clean, completed: false, goalId: normalizedGoalId }],
+        dailyActivity: nextDaily,
       }));
       const client = supabase;
       if (client && userId) {
         syncWrite(() =>
-          client
-            .from("tasks")
-            .insert({ id, user_id: userId, title: clean, completed: false })
+          client.from("tasks").insert({
+            id,
+            user_id: userId,
+            goal_id: normalizedGoalId && isUuid(normalizedGoalId) ? normalizedGoalId : null,
+            title: clean,
+            completed: false,
+          })
         );
       }
+      syncProgressRecord(nextDaily[todayKey]);
     },
     toggleTask: (id) => {
       const target = dataRef.current.tasks.find((t) => t.id === id);
@@ -827,17 +894,32 @@ export function TwinProvider({
         ? dataRef.current.xp + 15
         : Math.max(0, dataRef.current.xp - 15);
       const todayKey = getLocalDateKey();
+      const nextDaily = applyActivityDelta(dataRef.current.dailyActivity, todayKey, {
+        actions: nextDone ? 1 : -1,
+        tasksCompleted: nextDone ? 1 : -1,
+        xpEarned: nextDone ? 15 : -15,
+      });
+
+      const linkedGoal = target.goalId
+        ? dataRef.current.goals.find((g) => g.id === target.goalId)
+        : undefined;
+      const nextGoalProgress = linkedGoal
+        ? Math.min(100, Math.max(0, linkedGoal.progress + (nextDone ? 10 : -10)))
+        : null;
+
       setData((prev) => ({
         ...prev,
         tasks: prev.tasks.map((t) =>
           t.id === id ? { ...t, completed: nextDone } : t
         ),
+        goals:
+          linkedGoal && nextGoalProgress !== null
+            ? prev.goals.map((g) =>
+                g.id === linkedGoal.id ? { ...g, progress: nextGoalProgress } : g
+              )
+            : prev.goals,
         xp: nextXp,
-        dailyActivity: applyActivityDelta(prev.dailyActivity, todayKey, {
-          actions: nextDone ? 1 : -1,
-          tasksCompleted: nextDone ? 1 : -1,
-          xpEarned: nextDone ? 15 : -15,
-        }),
+        dailyActivity: nextDaily,
       }));
       const client = supabase;
       if (client && isUuid(id)) {
@@ -845,7 +927,13 @@ export function TwinProvider({
           client.from("tasks").update({ completed: nextDone }).eq("id", id)
         );
       }
+      if (client && linkedGoal && nextGoalProgress !== null && isUuid(linkedGoal.id)) {
+        syncWrite(() =>
+          client.from("goals").update({ progress: nextGoalProgress }).eq("id", linkedGoal.id)
+        );
+      }
       syncProfile({ xp: nextXp });
+      syncProgressRecord(nextDaily[todayKey]);
     },
     deleteTask: (id) => {
       setData((prev) => ({
@@ -857,26 +945,55 @@ export function TwinProvider({
         syncWrite(() => client.from("tasks").delete().eq("id", id));
       }
     },
-    addHabit: (title) => {
+    linkTaskToGoal: (taskId, goalId) => {
+      const normalized = goalId || null;
+      setData((prev) => ({
+        ...prev,
+        tasks: prev.tasks.map((t) =>
+          t.id === taskId ? { ...t, goalId: normalized } : t
+        ),
+      }));
+      const client = supabase;
+      if (client && isUuid(taskId)) {
+        syncWrite(() =>
+          client
+            .from("tasks")
+            .update({ goal_id: normalized && isUuid(normalized) ? normalized : null })
+            .eq("id", taskId)
+        );
+      }
+    },
+    addHabit: (title, goalId = null) => {
       const clean = title.trim();
       if (!clean) return;
       const id = makeId();
       const todayKey = getLocalDateKey();
+      const normalizedGoalId = goalId || null;
+      const nextDaily = applyActivityDelta(dataRef.current.dailyActivity, todayKey, {
+        actions: 1,
+      });
       setData((prev) => ({
         ...prev,
-        habits: [...prev.habits, { id, title: clean, streak: 0, checked: false }],
-        dailyActivity: applyActivityDelta(prev.dailyActivity, todayKey, {
-          actions: 1,
-        }),
+        habits: [
+          ...prev.habits,
+          { id, title: clean, streak: 0, checked: false, goalId: normalizedGoalId },
+        ],
+        dailyActivity: nextDaily,
       }));
       const client = supabase;
       if (client && userId) {
         syncWrite(() =>
-          client
-            .from("habits")
-            .insert({ id, user_id: userId, title: clean, streak: 0, checked: false })
+          client.from("habits").insert({
+            id,
+            user_id: userId,
+            goal_id: normalizedGoalId && isUuid(normalizedGoalId) ? normalizedGoalId : null,
+            title: clean,
+            streak: 0,
+            checked: false,
+          })
         );
       }
+      syncProgressRecord(nextDaily[todayKey]);
     },
     toggleHabit: (id) => {
       const target = dataRef.current.habits.find((h) => h.id === id);
@@ -887,17 +1004,32 @@ export function TwinProvider({
         ? dataRef.current.xp + 10
         : Math.max(0, dataRef.current.xp - 10);
       const todayKey = getLocalDateKey();
+      const nextDaily = applyActivityDelta(dataRef.current.dailyActivity, todayKey, {
+        actions: nextChecked ? 1 : -1,
+        habitsChecked: nextChecked ? 1 : -1,
+        xpEarned: nextChecked ? 10 : -10,
+      });
+
+      const linkedGoal = target.goalId
+        ? dataRef.current.goals.find((g) => g.id === target.goalId)
+        : undefined;
+      const nextGoalProgress = linkedGoal
+        ? Math.min(100, Math.max(0, linkedGoal.progress + (nextChecked ? 5 : -5)))
+        : null;
+
       setData((prev) => ({
         ...prev,
         habits: prev.habits.map((h) =>
           h.id === id ? { ...h, checked: nextChecked, streak: nextStreak } : h
         ),
+        goals:
+          linkedGoal && nextGoalProgress !== null
+            ? prev.goals.map((g) =>
+                g.id === linkedGoal.id ? { ...g, progress: nextGoalProgress } : g
+              )
+            : prev.goals,
         xp: nextXp,
-        dailyActivity: applyActivityDelta(prev.dailyActivity, todayKey, {
-          actions: nextChecked ? 1 : -1,
-          habitsChecked: nextChecked ? 1 : -1,
-          xpEarned: nextChecked ? 10 : -10,
-        }),
+        dailyActivity: nextDaily,
       }));
       const client = supabase;
       if (client && isUuid(id)) {
@@ -908,7 +1040,13 @@ export function TwinProvider({
             .eq("id", id)
         );
       }
+      if (client && linkedGoal && nextGoalProgress !== null && isUuid(linkedGoal.id)) {
+        syncWrite(() =>
+          client.from("goals").update({ progress: nextGoalProgress }).eq("id", linkedGoal.id)
+        );
+      }
       syncProfile({ xp: nextXp });
+      syncProgressRecord(nextDaily[todayKey]);
     },
     deleteHabit: (id) => {
       setData((prev) => ({
@@ -918,6 +1056,24 @@ export function TwinProvider({
       const client = supabase;
       if (client && isUuid(id)) {
         syncWrite(() => client.from("habits").delete().eq("id", id));
+      }
+    },
+    linkHabitToGoal: (habitId, goalId) => {
+      const normalized = goalId || null;
+      setData((prev) => ({
+        ...prev,
+        habits: prev.habits.map((h) =>
+          h.id === habitId ? { ...h, goalId: normalized } : h
+        ),
+      }));
+      const client = supabase;
+      if (client && isUuid(habitId)) {
+        syncWrite(() =>
+          client
+            .from("habits")
+            .update({ goal_id: normalized && isUuid(normalized) ? normalized : null })
+            .eq("id", habitId)
+        );
       }
     },
     addTopic: (title, category) => {
@@ -1147,20 +1303,26 @@ export function TwinProvider({
       });
     },
     adjustDailyActivity: (dateKey, delta) => {
+      const nextDaily = applyActivityDelta(dataRef.current.dailyActivity, dateKey, delta);
+      const nextXp = Math.max(0, dataRef.current.xp + (delta.xpEarned ?? 0));
       setData((prev) => ({
         ...prev,
-        dailyActivity: applyActivityDelta(prev.dailyActivity, dateKey, delta),
-        xp: Math.max(0, prev.xp + (delta.xpEarned ?? 0)),
+        dailyActivity: nextDaily,
+        xp: nextXp,
       }));
+      syncProfile({ xp: nextXp });
+      syncProgressRecord(nextDaily[dateKey]);
     },
     resetDailyActivity: (dateKey) => {
+      const cleared = emptyActivityRecord(dateKey);
       setData((prev) => ({
         ...prev,
         dailyActivity: {
           ...prev.dailyActivity,
-          [dateKey]: emptyActivityRecord(dateKey),
+          [dateKey]: cleared,
         },
       }));
+      syncProgressRecord(cleared);
     },
     setDesiredScore: (dateKey, score) => {
       setData((prev) => {
