@@ -25,16 +25,18 @@ export default function Signup({ onSignup }: Props) {
     e.preventDefault();
     setError("");
     setNotice("");
-    if (!name.trim() || !username.trim() || !email.trim() || !password || !confirm) {
+    const cleanPass = password.trim();
+    const cleanConfirm = confirm.trim();
+    if (!name.trim() || !username.trim() || !email.trim() || !cleanPass || !cleanConfirm) {
       return setError("Please complete all fields.");
     }
     if (username.trim().length < 3) {
       return setError("Username must be at least 3 characters.");
     }
-    if (password.length < 6) {
+    if (cleanPass.length < 6) {
       return setError("Password must be at least 6 characters.");
     }
-    if (password !== confirm) {
+    if (cleanPass !== cleanConfirm) {
       return setError("Passwords do not match.");
     }
 
@@ -42,7 +44,7 @@ export default function Signup({ onSignup }: Props) {
       setLoading(true);
       const { data, error: authError } = await supabase.auth.signUp({
         email: email.trim(),
-        password,
+        password: cleanPass,
         options: {
           data: { name: name.trim(), username: username.trim() },
         },
@@ -74,7 +76,7 @@ export default function Signup({ onSignup }: Props) {
         name,
         username,
         email,
-        password,
+        password: cleanPass,
       });
       onSignup(account);
       navigate("/dashboard");
@@ -100,15 +102,15 @@ export default function Signup({ onSignup }: Props) {
         <form className="auth-card signup-card" onSubmit={submit}>
           <div className="auth-title"><span className="mini-star">✦</span><div><h2>Create Your Account</h2><p>Join FutureSync and save your personal profile.</p></div></div>
           <label>Full Name</label>
-          <div className="input-wrap"><UserRound size={17}/><input value={name} onChange={e=>setName(e.target.value)} placeholder="Enter your full name"/></div>
+          <div className="input-wrap"><UserRound size={17}/><input autoComplete="name" value={name} onChange={e=>setName(e.target.value)} placeholder="Enter your full name"/></div>
           <label>Username</label>
-          <div className="input-wrap"><AtSign size={17}/><input value={username} onChange={e=>setUsername(e.target.value)} placeholder="Choose a unique username (e.g. turag10)"/></div>
+          <div className="input-wrap"><AtSign size={17}/><input autoComplete="username" value={username} onChange={e=>setUsername(e.target.value)} placeholder="Choose a unique username (e.g. turag10)"/></div>
           <label>Email Address</label>
-          <div className="input-wrap"><Mail size={17}/><input type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="Enter your email"/></div>
+          <div className="input-wrap"><Mail size={17}/><input type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="Enter your email"/></div>
           <label>Password</label>
-          <div className="input-wrap"><LockKeyhole size={17}/><input type={showPassword ? "text" : "password"} value={password} onChange={e=>setPassword(e.target.value)} placeholder="Create a password (min 6 chars)"/><button type="button" className="input-icon-btn" onClick={()=>setShowPassword(!showPassword)}>{showPassword?<EyeOff size={17}/>:<Eye size={17}/>}</button></div>
+          <div className="input-wrap"><LockKeyhole size={17}/><input type={showPassword ? "text" : "password"} autoComplete="new-password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="Create a password (min 6 chars)"/><button type="button" className="input-icon-btn" onClick={()=>setShowPassword(!showPassword)}>{showPassword?<EyeOff size={17}/>:<Eye size={17}/>}</button></div>
           <label>Confirm Password</label>
-          <div className="input-wrap"><LockKeyhole size={17}/><input type={showConfirmPassword ? "text" : "password"} value={confirm} onChange={e=>setConfirm(e.target.value)} placeholder="Confirm your password"/><button type="button" className="input-icon-btn" onClick={()=>setShowConfirmPassword(!showConfirmPassword)}>{showConfirmPassword?<EyeOff size={17}/>:<Eye size={17}/>}</button></div>
+          <div className="input-wrap"><LockKeyhole size={17}/><input type={showConfirmPassword ? "text" : "password"} autoComplete="new-password" value={confirm} onChange={e=>setConfirm(e.target.value)} placeholder="Confirm your password"/><button type="button" className="input-icon-btn" onClick={()=>setShowConfirmPassword(!showConfirmPassword)}>{showConfirmPassword?<EyeOff size={17}/>:<Eye size={17}/>}</button></div>
           {error && <div className="form-error">{error}</div>}
           {notice && <div className="form-success" style={{ color: "#34d399", fontSize: "0.9rem", marginBottom: "0.75rem" }}>{notice}</div>}
           <button className="gradient-btn full" type="submit" disabled={loading}>
