@@ -1,15 +1,17 @@
 import { FormEvent, useState } from "react";
-import { Eye, EyeOff, LockKeyhole, Mail, UserRound } from "lucide-react";
+import { AtSign, Eye, EyeOff, LockKeyhole, Mail, UserRound } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import Logo from "../components/Logo";
 import type { User } from "../App";
 import { supabase, supabaseConfigured } from "../lib/supabase";
+import { registerLocalAccount } from "../lib/authStore";
 
 type Props = { onSignup: (user: User) => void };
 
 export default function Signup({ onSignup }: Props) {
   const navigate = useNavigate();
   const [name, setName] = useState("");
+  const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -23,39 +25,63 @@ export default function Signup({ onSignup }: Props) {
     e.preventDefault();
     setError("");
     setNotice("");
-    if (!name || !email || !password || !confirm) return setError("Please complete all fields.");
-    if (password.length < 6) return setError("Password must be at least 6 characters.");
-    if (password !== confirm) return setError("Passwords do not match.");
-
-    if (!supabaseConfigured || !supabase) {
-      return setError(
-        "Secure account registration requires Supabase Auth. Configure VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY first."
-      );
+    if (!name.trim() || !username.trim() || !email.trim() || !password || !confirm) {
+      return setError("Please complete all fields.");
+    }
+    if (username.trim().length < 3) {
+      return setError("Username must be at least 3 characters.");
+    }
+    if (password.length < 6) {
+      return setError("Password must be at least 6 characters.");
+    }
+    if (password !== confirm) {
+      return setError("Passwords do not match.");
     }
 
-    setLoading(true);
-    const { data, error: authError } = await supabase.auth.signUp({
-      email: email.trim(),
-      password,
-      options: {
-        data: { name: name.trim() },
-      },
-    });
-    setLoading(false);
-
-    if (authError) {
-      return setError(authError.message);
-    }
-
-    if (data.session?.user?.email) {
-      onSignup({
-        id: data.session.user.id,
-        name: name.trim(),
-        email: data.session.user.email,
+    if (supabaseConfigured && supabase) {
+      setLoading(true);
+      const { data, error: authError } = await supabase.auth.signUp({
+        email: email.trim(),
+        password,
+        options: {
+          data: { name: name.trim(), username: username.trim() },
+        },
       });
+      setLoading(false);
+
+      if (authError) {
+        return setError(authError.message);
+      }
+
+      if (data.session?.user?.email) {
+        onSignup({
+          id: data.session.user.id,
+          username: username.trim(),
+          name: name.trim(),
+          email: data.session.user.email,
+        });
+        navigate("/dashboard");
+      } else {
+        setNotice("Account created! Please check your email to confirm, then log in.");
+      }
+      return;
+    }
+
+    // Save real hashed account profile to local database
+    try {
+      setLoading(true);
+      const account = await registerLocalAccount({
+        name,
+        username,
+        email,
+        password,
+      });
+      onSignup(account);
       navigate("/dashboard");
-    } else {
-      setNotice("Account created! Please check your email to confirm, then log in.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not create account.");
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -72,13 +98,15 @@ export default function Signup({ onSignup }: Props) {
       <div className="auth-panel">
         <Link className="back-home" to="/">← Back to home</Link>
         <form className="auth-card signup-card" onSubmit={submit}>
-          <div className="auth-title"><span className="mini-star">✦</span><div><h2>Create Your Account</h2><p>Join FutureSync and start your journey.</p></div></div>
+          <div className="auth-title"><span className="mini-star">✦</span><div><h2>Create Your Account</h2><p>Join FutureSync and save your personal profile.</p></div></div>
           <label>Full Name</label>
           <div className="input-wrap"><UserRound size={17}/><input value={name} onChange={e=>setName(e.target.value)} placeholder="Enter your full name"/></div>
+          <label>Username</label>
+          <div className="input-wrap"><AtSign size={17}/><input value={username} onChange={e=>setUsername(e.target.value)} placeholder="Choose a unique username (e.g. turag10)"/></div>
           <label>Email Address</label>
           <div className="input-wrap"><Mail size={17}/><input type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="Enter your email"/></div>
           <label>Password</label>
-          <div className="input-wrap"><LockKeyhole size={17}/><input type={showPassword ? "text" : "password"} value={password} onChange={e=>setPassword(e.target.value)} placeholder="Enter your password"/><button type="button" className="input-icon-btn" onClick={()=>setShowPassword(!showPassword)}>{showPassword?<EyeOff size={17}/>:<Eye size={17}/>}</button></div>
+          <div className="input-wrap"><LockKeyhole size={17}/><input type={showPassword ? "text" : "password"} value={password} onChange={e=>setPassword(e.target.value)} placeholder="Create a password (min 6 chars)"/><button type="button" className="input-icon-btn" onClick={()=>setShowPassword(!showPassword)}>{showPassword?<EyeOff size={17}/>:<Eye size={17}/>}</button></div>
           <label>Confirm Password</label>
           <div className="input-wrap"><LockKeyhole size={17}/><input type={showConfirmPassword ? "text" : "password"} value={confirm} onChange={e=>setConfirm(e.target.value)} placeholder="Confirm your password"/><button type="button" className="input-icon-btn" onClick={()=>setShowConfirmPassword(!showConfirmPassword)}>{showConfirmPassword?<EyeOff size={17}/>:<Eye size={17}/>}</button></div>
           {error && <div className="form-error">{error}</div>}

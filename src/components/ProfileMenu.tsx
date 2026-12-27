@@ -7,14 +7,15 @@ type Props = { user: User; onLogout: () => void };
 
 export default function ProfileMenu({ user, onLogout }: Props) {
   const [open, setOpen] = useState(false);
-  const initial = user.name.trim().charAt(0).toUpperCase() || "R";
+  const displayLabel = user.username || user.name;
+  const initial = displayLabel.trim().charAt(0).toUpperCase() || "U";
 
   return (
     <div className="profile-wrap">
       <button className="icon-btn" aria-label="Notifications"><Bell size={18} /></button>
       <button className="profile-trigger" onClick={() => setOpen(!open)}>
         <span className="avatar">{initial}</span>
-        <span className="profile-name">{user.name}</span>
+        <span className="profile-name">{displayLabel}</span>
         <ChevronDown size={15} className={open ? "rotate" : ""} />
       </button>
 
@@ -23,7 +24,7 @@ export default function ProfileMenu({ user, onLogout }: Props) {
           <div className="profile-menu-head">
             <span className="avatar large">{initial}</span>
             <div>
-              <strong>{user.name}</strong>
+              <strong>{displayLabel}</strong>
               <small>{user.email}</small>
             </div>
           </div>

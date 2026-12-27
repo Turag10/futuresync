@@ -10,6 +10,7 @@ import { supabase, supabaseConfigured } from "./lib/supabase";
 
 export type User = {
   id?: string;
+  username?: string;
   name: string;
   email: string;
 };
@@ -66,6 +67,11 @@ export default function App() {
         if (u?.email) {
           setUser({
             id: u.id,
+            username:
+              (u.user_metadata?.username as string | undefined) ||
+              (u.user_metadata?.name as string | undefined) ||
+              u.email.split("@")[0] ||
+              "User",
             name:
               (u.user_metadata?.name as string | undefined) ||
               u.email.split("@")[0] ||
@@ -86,6 +92,11 @@ export default function App() {
       if (u?.email) {
         setUser({
           id: u.id,
+          username:
+            (u.user_metadata?.username as string | undefined) ||
+            (u.user_metadata?.name as string | undefined) ||
+            u.email.split("@")[0] ||
+            "User",
           name:
             (u.user_metadata?.name as string | undefined) ||
             u.email.split("@")[0] ||

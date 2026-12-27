@@ -72,6 +72,7 @@ create table if not exists expenses (
 -- User profile / settings
 create table if not exists profiles (
   id                  uuid primary key references auth.users(id) on delete cascade,
+  username            text unique,
   name                text,
   energy              int default 75,
   sleep               numeric(3,1) default 7.0,
@@ -84,6 +85,7 @@ create table if not exists profiles (
 );
 
 -- Safe migrations for existing deployments
+alter table profiles add column if not exists username text unique;
 alter table profiles add column if not exists study_minutes_today int default 0;
 alter table profiles add column if not exists sprints_completed int default 0;
 alter table profiles add column if not exists xp int default 0;
@@ -130,8 +132,12 @@ create policy "own_progress_records" on progress_records for all using (auth.uid
 create or replace function public.handle_new_user()
 returns trigger as $$
 begin
-  insert into public.profiles (id, name)
-  values (new.id, new.raw_user_meta_data->>'name');
+  insert into public.profiles (id, username, name)
+  values (
+    new.id,
+    new.raw_user_meta_data->>'username',
+    new.raw_user_meta_data->>'name'
+  );
   return new;
 end;
 $$ language plpgsql security definer;

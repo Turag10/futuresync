@@ -42,7 +42,7 @@ export default function Dashboard({ user, onLogout }: Props) {
       <section className="dashboard-hero">
         <div className="dashboard-hero-copy">
           <div className="eyebrow">WELCOME TO FUTURESYNC • DIGITAL TWIN OS</div>
-          <h2>Welcome back, <span>{user.name}</span> 👋</h2>
+          <h2>Welcome back, <span>{user.username || user.name}</span> 👋</h2>
           <p>
             Future Score: <strong>{metrics.futureScore}%</strong> • {data.xp} Twin XP •{" "}
             {metrics.pendingTasks} open task{metrics.pendingTasks === 1 ? "" : "s"} synced in real time.
