@@ -4,7 +4,10 @@ import { Link, useNavigate } from "react-router-dom";
 import Logo from "../components/Logo";
 import type { User } from "../App";
 import { supabase, supabaseConfigured } from "../lib/supabase";
-import { authenticateLocalAccount } from "../lib/authStore";
+import {
+  authenticateLocalAccount,
+  resetLocalAccountPassword,
+} from "../lib/authStore";
 
 type Props = { onLogin: (user: User, remember?: boolean) => void };
 
@@ -17,22 +20,43 @@ export default function Login({ onLogin }: Props) {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(false);
+  const [showResetBox, setShowResetBox] = useState(false);
+  const [resetNewPass, setResetNewPass] = useState("");
 
   const handleForgotPassword = async (e: React.MouseEvent) => {
     e.preventDefault();
     setError("");
     setNotice("");
+
+    if (!supabaseConfigured || !supabase) {
+      setShowResetBox((prev) => !prev);
+      return;
+    }
+
     if (!identifier.trim() || !identifier.includes("@")) {
       return setError("Enter your email address first to receive a password reset link.");
-    }
-    if (!supabaseConfigured || !supabase) {
-      return setNotice("Password reset emails require Supabase Auth configuration.");
     }
     const { error: resetErr } = await supabase.auth.resetPasswordForEmail(identifier.trim(), {
       redirectTo: window.location.origin,
     });
     if (resetErr) return setError(resetErr.message);
     setNotice("Password reset link sent! Check your email inbox.");
+  };
+
+  const handleLocalReset = async () => {
+    setError("");
+    setNotice("");
+    if (!identifier.trim()) {
+      return setError("Enter your username or email above first.");
+    }
+    try {
+      const uname = await resetLocalAccountPassword(identifier, resetNewPass);
+      setResetNewPass("");
+      setShowResetBox(false);
+      setNotice(`Password reset for "${uname}". You can log in now.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not reset password.");
+    }
   };
 
   const submit = async (e: FormEvent) => {
@@ -138,6 +162,23 @@ export default function Login({ onLogin }: Props) {
           </div>
           {error && <div className="form-error">{error}</div>}
           {notice && <div className="form-success" style={{ color: "#34d399", fontSize: "0.9rem", marginBottom: "0.75rem" }}>{notice}</div>}
+          {showResetBox && !supabaseConfigured && (
+            <div style={{ marginBottom: "0.9rem", padding: "0.75rem", borderRadius: 10, background: "#09172b", border: "1px solid #1e3b64" }}>
+              <label style={{ display: "block", marginBottom: 6 }}>Set New Password</label>
+              <div className="input-wrap" style={{ marginBottom: 8 }}>
+                <LockKeyhole size={17} />
+                <input
+                  type="password"
+                  placeholder="New password (min 6 chars)"
+                  value={resetNewPass}
+                  onChange={(e) => setResetNewPass(e.target.value)}
+                />
+              </div>
+              <button type="button" className="ghost-btn small" onClick={handleLocalReset}>
+                Reset Password
+              </button>
+            </div>
+          )}
           <button className="gradient-btn full" type="submit" disabled={loading}>
             {loading ? "Logging in..." : "Login"}
           </button>

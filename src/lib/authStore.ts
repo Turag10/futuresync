@@ -111,3 +111,29 @@ export async function authenticateLocalAccount(
     email: match.email,
   };
 }
+
+export async function resetLocalAccountPassword(
+  identifier: string,
+  newPassword: string
+): Promise<string> {
+  const lookup = identifier.trim().toLowerCase();
+  const cleanPass = newPassword.trim();
+  if (cleanPass.length < 6) {
+    throw new Error("New password must be at least 6 characters.");
+  }
+
+  const accounts = loadAccounts();
+  const idx = accounts.findIndex(
+    (a) => a.username.toLowerCase() === lookup || a.email.toLowerCase() === lookup
+  );
+  if (idx === -1) {
+    throw new Error("No account found with that username or email.");
+  }
+
+  const target = accounts[idx];
+  const newHash = await hashPassword(cleanPass, target.email);
+  const updated = [...accounts];
+  updated[idx] = { ...target, passwordHash: newHash };
+  saveAccounts(updated);
+  return target.username;
+}
