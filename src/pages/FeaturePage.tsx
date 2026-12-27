@@ -1518,6 +1518,21 @@ function AccountPage({ user, onLogout }: { user: User; onLogout: () => void }) {
           <button className="ghost-btn" onClick={onLogout} style={{ marginTop: 12 }}>
             Sign Out of Session
           </button>
+
+          <hr style={{ border: 0, borderTop: "1px solid #163052", margin: "18px 0" }} />
+
+          <h2>Project Documentation</h2>
+          <p style={{ fontSize: 12, color: "var(--muted)", lineHeight: 1.6 }}>
+            Download the complete FutureSync technical architecture, database schema, and API reference as a PDF.
+          </p>
+          <a
+            href={`${import.meta.env.BASE_URL}FutureSync_Project_Documentation.pdf`}
+            download="FutureSync_Project_Documentation.pdf"
+            className="gradient-btn"
+            style={{ marginTop: 10 }}
+          >
+            Download PDF Guide
+          </a>
         </section>
       </div>
     </>
